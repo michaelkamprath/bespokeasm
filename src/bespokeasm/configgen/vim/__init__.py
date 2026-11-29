@@ -662,7 +662,7 @@ skip=+\\.+ end=+'+ oneline contains={lang_group}Escape")
             lines.append(
                 fr'syn match {lang_group}VerbatimNamespace /\%(^\s*#verbatim\s\+\)\@<={verbatim_alt}\>/ contained'
             )
-            # A part may follow the namespace: `#verbatim xmin header`.
+            # A part may follow the namespace: `#verbatim script header`.
             part_names = sorted({
                 part
                 for namespace in verbatim_namespaces

@@ -300,7 +300,7 @@ class SplitStatements(Rule):
 # ---- data without a directive ----------------------------------------------------------
 
 
-def _slu4_size(text: str, context: MigrationContext) -> int:
+def _as_written_size(text: str, context: MigrationContext) -> int:
     """The size in bytes that Carsten Herting's Minimal 64x4 assembler gives a data element:
     a string's length; one byte for a character, `<expr` or `>expr`; otherwise two bytes if
     any term is a label, `*`, hex with more than two digits, or a decimal outside -128..255."""
@@ -325,7 +325,7 @@ def _slu4_size(text: str, context: MigrationContext) -> int:
     return 1
 
 
-_SIZINGS = {'slu4': _slu4_size}
+_SIZINGS = {'as_written': _as_written_size}
 _DATA_DIRECTIVES = {1: '.byte', 2: '.2byte'}
 
 

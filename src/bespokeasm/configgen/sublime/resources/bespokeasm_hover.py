@@ -243,7 +243,7 @@ VERBATIM_END_PATTERN = re.compile(r'^\s*#endverbatim(?=\s|;|$)')
 
 def _mask_verbatim_blocks(lines):
     """The text of a #verbatim block is for an output format, not assembly: replace each of its
-    lines with spaces, so symbol lookups and the semantic pass never read, for example, an xmin
+    lines with spaces, so symbol lookups and the semantic pass never read, for example, a script
     assignment `x = 1` as a constant definition, or follow an #include written in a block. Every
     line keeps its length, so the offsets computed from these lines still match the view."""
     masked = []
@@ -1122,7 +1122,7 @@ def _annotation_roles(annotation_docs):
 
 def _annotation_code_renderer(hover_colors, annotation_docs):
     """Colors inline code in annotation hovers as the syntax does: a namespace, an argument or a
-    value by its role, and directive text such as `#annotate xmin kind=var` or `name=AddW` as code."""
+    value by its role, and directive text such as `#annotate script kind=var` or `name=AddW` as code."""
     colors = _code_colors(hover_colors)
     roles = _annotation_roles(annotation_docs)
 

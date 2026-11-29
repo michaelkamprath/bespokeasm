@@ -101,7 +101,7 @@ def test_programs_are_phased_and_the_filler_dephased():
         '  #mute\n  #org 0xfc00\n  #emit\n'
         '  OneStart: NOP\n'
         '0, 0x0500-*-2\n',
-        'split_statements', {'bare_data': {'sizing': 'slu4'}}, 'muted_origin',
+        'split_statements', {'bare_data': {'sizing': 'as_written'}}, 'muted_origin',
     ).text
     assert text.splitlines() == [
         '#org 0x0400',
@@ -211,12 +211,12 @@ def test_missing_operands_are_reported():
     ('<label', 1), ('>label+1', 1), ('"a"', 1), ("'a'", 1), ('"text"', 1), ('NOP+1', 1), ('label-0x01', 2),
 ])
 def test_bare_data_sizes_each_element_as_carstens_assembler_does(element, size):
-    text = _migrate(f'{element}\n', {'bare_data': {'sizing': 'slu4'}}).text
+    text = _migrate(f'{element}\n', {'bare_data': {'sizing': 'as_written'}}).text
     assert text == f'{".byte" if size == 1 else ".2byte"} {element}\n'
 
 
 def test_bare_data_groups_elements_of_one_size_and_keeps_the_source_spacing():
-    result = _migrate('table:  "ab", 0,    1, label,  2 3 ; comment\n', {'bare_data': {'sizing': 'slu4'}})
+    result = _migrate('table:  "ab", 0,    1, label,  2 3 ; comment\n', {'bare_data': {'sizing': 'as_written'}})
     assert result.text.splitlines() == [
         'table:  .byte "ab", 0,    1        ; comment',
         '        .2byte label',
@@ -226,11 +226,11 @@ def test_bare_data_groups_elements_of_one_size_and_keeps_the_source_spacing():
 
 def test_bare_data_leaves_instructions_and_directives_alone():
     source = 'NOP 0x12\n#org 0x10\n.byte 1\n'
-    assert _migrate(source, {'bare_data': {'sizing': 'slu4'}}).text == source
+    assert _migrate(source, {'bare_data': {'sizing': 'as_written'}}).text == source
 
 
 def test_bare_data_needs_a_known_sizing():
-    with pytest.raises(ConfigError, match=r'bare_data.sizing must be one of slu4'):
+    with pytest.raises(ConfigError, match=r'bare_data.sizing must be one of as_written'):
         _migrate('', {'bare_data': {'sizing': 'other'}})
 
 
@@ -275,7 +275,7 @@ def _strings(source: str, embedded: bool = True):
         mnemonics=CONTEXT.mnemonics, directive_names=DIRECTIVES, shapes=SHAPES, embedded_strings=embedded,
     )
     dialect = load_migrations({'t': {'rules': [
-        'split_statements', {'bare_data': {'sizing': 'slu4'}}, {'string_escapes': {'backslash': 'literal'}},
+        'split_statements', {'bare_data': {'sizing': 'as_written'}}, {'string_escapes': {'backslash': 'literal'}},
         {'char_literals': {'double_quoted': True}}, 'terminated_strings',
     ]}}, ENV)['t']
     return migrate(source, dialect, CONTEXT if embedded is None else context)

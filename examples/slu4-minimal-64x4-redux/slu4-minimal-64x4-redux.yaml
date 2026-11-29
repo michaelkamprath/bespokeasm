@@ -6861,7 +6861,7 @@ migrations:
     description: Carsten Herting's Minimal 64x4 Redux assembler (asm.cpp, Revision 1.4)
     rules:
       - split_statements
-      - bare_data: {sizing: slu4}
+      - bare_data: {sizing: as_written}
       - string_escapes: {backslash: literal}
       - char_literals: {double_quoted: true}
       - terminated_strings

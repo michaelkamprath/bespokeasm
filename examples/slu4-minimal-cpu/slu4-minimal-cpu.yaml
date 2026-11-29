@@ -849,7 +849,7 @@ migrations:
     description: Carsten Herting's Minimal CPU assembler (asm.py, Revision 1.3 and later)
     rules:
       - split_statements
-      - bare_data: {sizing: slu4}
+      - bare_data: {sizing: as_written}
       - string_escapes: {backslash: literal}
       - terminated_strings
       # Its #end and #begin stop and restart output, as #mute and #emit do.

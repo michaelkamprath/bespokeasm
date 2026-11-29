@@ -1640,7 +1640,7 @@ migrations:
     description: Carsten Herting's Minimal 64 assembler (asm.cpp)
     rules:
       - split_statements
-      - bare_data: {sizing: slu4}
+      - bare_data: {sizing: as_written}
       - string_escapes: {backslash: literal}
       - char_literals: {double_quoted: true}
       - terminated_strings

@@ -161,8 +161,8 @@ def test_block_between_annotate_and_definition_is_an_error(tmp_path):
     ),
     (
         '#verbatim script a b\nx\n#endverbatim\n',
-        'the #verbatim line takes an annotation namespace and an optional part, such as "#verbatim xmin" or '
-        '"#verbatim xmin header", not "script a b"',
+        'the #verbatim line takes an annotation namespace and an optional part, such as "#verbatim <namespace>" or '
+        '"#verbatim <namespace> <part>", not "script a b"',
     ),
     ('ld a, b, c\n#verbatim script\nx\n', 'line 2 - #verbatim block started on line 2 has no #endverbatim'),
     ('ld a, b, c\n#endverbatim\n', 'line 2 - #endverbatim without a #verbatim block'),
@@ -170,6 +170,13 @@ def test_block_between_annotate_and_definition_is_an_error(tmp_path):
 ])
 def test_source_errors(tmp_path, source, expected):
     assert expected in _error(tmp_path, source)
+
+
+def test_a_block_without_a_namespace_where_none_accepts_blocks(tmp_path):
+    config = _write_config(tmp_path, annotations={'script': {'arguments': {'name': {'type': 'string'}}}}, output_formats={})
+    message = _error(tmp_path, '#verbatim\nx\n#endverbatim\n', config, fmt='listing')
+    assert ('#verbatim requires an annotation namespace, but no annotation namespace of this instruction set '
+            'accepts #verbatim blocks') in message
 
 
 def test_unterminated_block_is_an_error_even_when_excluded(tmp_path):

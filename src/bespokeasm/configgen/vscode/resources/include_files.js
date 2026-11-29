@@ -6,7 +6,7 @@ const VERBATIM_START_RE = /^\s*#verbatim(?=\s|;|$)/;
 const VERBATIM_END_RE = /^\s*#endverbatim(?=\s|;|$)/;
 
 // The text of a #verbatim block is for an output format, not assembly: replace each of its
-// lines with spaces, so symbol lookups and the semantic pass never read, for example, an xmin
+// lines with spaces, so symbol lookups and the semantic pass never read, for example, a script
 // assignment `x = 1` as a constant definition, or follow an #include written in a block. Every
 // line keeps its length, so positions computed from these lines still match the document.
 function maskVerbatimBlocks(lines) {
