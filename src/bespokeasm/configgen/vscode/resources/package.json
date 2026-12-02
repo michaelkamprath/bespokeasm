@@ -8,7 +8,10 @@
       {
         "language": "putey1-assembly",
         "path": "./syntaxes/tmGrammar.json",
-        "scopeName": "source.asm"
+        "scopeName": "source.asm",
+        "tokenTypes": {
+          "constant.numeric.character": "string"
+        }
       }
     ],
     "languages": [
@@ -52,21 +55,25 @@
     "semanticTokenTypes": [
       {
         "id": "label",
-        "superType": "variable"
+        "superType": "variable",
+        "description": "A label: a name for an address."
       },
       {
         "id": "constant",
-        "superType": "variable"
+        "superType": "variable",
+        "description": "A constant: a name for a value."
       },
       {
         "id": "flowCoordinate",
-        "superType": "variable"
+        "superType": "variable",
+        "description": "A flow-counter coordinate name."
       }
     ],
     "semanticTokenModifiers": [
       {
         "id": "definition",
-        "superType": "declaration"
+        "superType": "declaration",
+        "description": "Where a label or constant is defined, rather than used."
       }
     ],
     "semanticTokenScopes": [
