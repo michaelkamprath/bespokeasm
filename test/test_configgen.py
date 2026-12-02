@@ -2220,3 +2220,13 @@ class TestConfigurationGeneration(unittest.TestCase):
             self.assertIn(constant, compiler_labels_pattern, f'{constant} should be in Vim compiler labels pattern')
 
         shutil.rmtree(test_dir)
+
+
+def test_vscode_semantic_tokens_have_descriptions():
+    """VS Code reports an error for each semantic token type or modifier without a description."""
+    import bespokeasm.configgen.vscode.resources as vscode_resources
+    package = json.loads(pkg_resources.files(vscode_resources).joinpath('package.json').read_text())
+    entries = package['contributes']['semanticTokenTypes'] + package['contributes']['semanticTokenModifiers']
+    assert entries
+    for entry in entries:
+        assert entry.get('description', '').strip(), f"semantic token '{entry['id']}' has no description"
