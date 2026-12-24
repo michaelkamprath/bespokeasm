@@ -52,7 +52,7 @@ def read_verbatim_block(source_lines: list[str], index: int, line_id: LineIdenti
         raise AssemblerError(
             line_id,
             'the #verbatim line takes an annotation namespace and an optional part, such as '
-            f'"#verbatim xmin" or "#verbatim xmin header", not "{rest}"',
+            f'"#verbatim <namespace>" or "#verbatim <namespace> <part>", not "{rest}"',
         )
     body: list[tuple[int, str]] = []
     for end_index in range(index + 1, len(source_lines)):
@@ -136,11 +136,11 @@ class VerbatimLine(PreprocessorLine):
         a part only when the namespace declares it."""
         accepting = sorted(name for name, spec in namespaces.items() if spec.accepts_verbatim)
         if namespace is None:
-            example = accepting[0] if accepting else 'xmin'
-            raise AssemblerError(
-                line_id,
-                f'#verbatim requires an annotation namespace, for example "#verbatim {example}"',
+            which = (
+                f'for example "#verbatim {accepting[0]}"' if accepting
+                else 'but no annotation namespace of this instruction set accepts #verbatim blocks'
             )
+            raise AssemblerError(line_id, f'#verbatim requires an annotation namespace, {which}')
         spec = namespaces.get(namespace)
         if spec is not None and spec.accepts_verbatim:
             if part is None or part in spec.verbatim_part_names:
