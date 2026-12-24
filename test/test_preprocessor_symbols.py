@@ -175,6 +175,54 @@ class TestPreprocessorSymbols(unittest.TestCase):
         c18.parent = MockPreprocessorCondition_False(LineIdentifier('test_preprocessor_comparisons', 18))
         self.assertTrue(c18.evaluate(preprocessor), 'else should be true when parent is false')
 
+    def test_quoted_string_comparisons(self):
+        preprocessor = Preprocessor(diagnostic_reporter=self.diagnostic_reporter)
+        preprocessor.create_symbol('DOUBLE', '"test-string"')
+        preprocessor.create_symbol('SINGLE', "'test-string'")
+        preprocessor.create_symbol('SPACED', '"my string"')
+        preprocessor.create_symbol('BARE', 'test-string')
+        preprocessor.create_symbol('NUMBER', '57')
+        preprocessor.create_symbol('LETTER', "'A'")
+        preprocessor.create_symbol('EMPTY', '""')
+        line_id = LineIdentifier('test_quoted_string_comparisons', 1)
+
+        cases = [
+            # a quoted #define value is a string, compared with or without quotes on the other side
+            ('#if DOUBLE == "test-string"', True),
+            ("#if DOUBLE == 'test-string'", True),
+            ('#if DOUBLE == test-string', True),
+            ('#if SINGLE == "test-string"', True),
+            ('#if DOUBLE == BARE', True),
+            ('#if DOUBLE == SINGLE', True),
+            ('#if DOUBLE != "test-string"', False),
+            ('#if DOUBLE == "other"', False),
+            ('#if DOUBLE == 0', False),
+            # strings may contain spaces, on either side
+            ('#if SPACED == "my string"', True),
+            ('#if SPACED == "my  string"', False),
+            ('#if BARE == "my string"', False),
+            # ordering compares the text
+            ('#if DOUBLE < "test-strinh"', True),
+            ('#if DOUBLE > "test-strinh"', False),
+            # quoted text on the right is a string, even when the other side is a number
+            ('#if NUMBER == "57"', True),
+            ('#if NUMBER == 57', True),
+            # a single character in single quotes is still a character ordinal
+            ('#if LETTER == 65', True),
+            ("#if LETTER == 'A'", True),
+            ('#if LETTER == "A"', True),
+            # the implied comparison is with the text "0"
+            ('#if DOUBLE', True),
+            ('#if EMPTY == ""', True),
+        ]
+        for condition, expected in cases:
+            with self.subTest(condition=condition):
+                self.assertEqual(IfPreprocessorCondition(condition, line_id).evaluate(preprocessor), expected)
+
+        elif_condition = ElifPreprocessorCondition('#elif SPACED == "my string"', line_id)
+        elif_condition.parent = IfPreprocessorCondition('#if DOUBLE == "other"', line_id)
+        self.assertTrue(elif_condition.evaluate(preprocessor))
+
     def test_define_symbol_line_objects(self):
         fp = pkg_resources.files(config_files).joinpath('test_instructions_with_variants.yaml')
         isa_model = AssemblerModel(str(fp), 0, self.diagnostic_reporter)

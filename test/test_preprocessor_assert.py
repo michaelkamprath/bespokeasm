@@ -127,6 +127,24 @@ def test_assert_distinguishes_a_string_rhs_from_an_optional_message(tmp_path):
     )
 
 
+def test_assert_compares_quoted_define_values_as_strings(tmp_path):
+    _assemble(
+        tmp_path,
+        '#define FLAVOR "dark roast"\n'
+        '#assert FLAVOR == "dark roast"\n'
+        '#assert FLAVOR == "dark roast" "wrong flavor"\n'
+        '#assert FLAVOR != "light roast"\n'
+        'push a\n',
+    )
+    with pytest.raises(SystemExit, match='wrong flavor'):
+        _assemble(
+            tmp_path,
+            '#define FLAVOR "dark roast"\n'
+            '#assert FLAVOR == "light roast" "wrong flavor"\n'
+            'push a\n',
+        )
+
+
 def test_general_assert_remains_active_when_flow_checks_is_disabled(
     tmp_path,
 ):
