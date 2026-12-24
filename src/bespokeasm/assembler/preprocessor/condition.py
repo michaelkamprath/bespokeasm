@@ -59,6 +59,10 @@ class PreprocessorCondition:
         """Evaluates whether this condition is true or false."""
         raise NotImplementedError()
 
+    def is_own_test_true(self, preprocessor: Preprocessor) -> bool:
+        """Evaluates only this condition's own test, ignoring the branches before it."""
+        return self.evaluate(preprocessor)
+
     def is_lineage_true(self, preprocessor: Preprocessor) -> bool:
         if self.parent is None:
             return self.evaluate(preprocessor)
@@ -299,6 +303,9 @@ class ElifPreprocessorCondition(IfPreprocessorCondition):
             return False
         return self._evaluate_condition(preprocessor)
 
+    def is_own_test_true(self, preprocessor: Preprocessor) -> bool:
+        return self._evaluate_condition(preprocessor)
+
 
 class IfdefPreprocessorCondition(PreprocessorCondition):
     def __init__(self, line_str: str, line: LineIdentifier):
@@ -347,6 +354,9 @@ class ElsePreprocessorCondition(PreprocessorCondition):
         if self.parent is None:
             raise InternalAssemblerError(self._line, f'parent condition not set for {self}')
         return not self.parent.is_lineage_true(preprocessor)
+
+    def is_own_test_true(self, preprocessor: Preprocessor) -> bool:
+        return True
 
 
 class EndifPreprocessorCondition(PreprocessorCondition):

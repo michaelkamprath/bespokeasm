@@ -30,6 +30,8 @@ Changes that are planned but not implemented yet:
 * **Behavior change:** unary minus applies only to the term after it, so `-1+2` is `1`; it used to be `-3`. Add parentheses where an expression relied on the old reading.
 * **Behavior change:** a relative address in an instruction macro measures its offset from its own instruction, not from the macro's start or end. Reassemble source that uses such macros.
 * **Behavior change:** `.align` keeps an address already on a page boundary; it used to skip a whole page.
+* **Behavior change:** a conditional nested in an inactive `#if` block is now inactive and its condition is not evaluated; it used to be compiled whenever its own condition was true. Check source with nested conditionals for lines that were assembled by mistake.
+* **Behavior change:** a condition is evaluated once, where it appears, so defining a symbol inside a block no longer changes whether the rest of that block is compiled. Include guards (`#ifndef GUARD`, then `#define GUARD`) now keep their contents.
 
 ## [0.9.0]
 * Added label annotations: `#annotate <namespace> key=value ...` attaches validated metadata to the next label or constant. Configurations declare namespaces in a new `annotations` section, with typed arguments and checks on a label's data size or a constant's value. An `#annotate` line ending in `\` continues on the next line, and adjacent quoted strings join into one value. See [Annotations](https://github.com/michaelkamprath/bespokeasm/wiki/Annotations).
