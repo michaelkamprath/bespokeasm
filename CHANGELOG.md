@@ -14,6 +14,8 @@ Changes that are planned but not implemented yet:
 
 
 ## [Unreleased]
+
+## [0.10.0]
 * Added `bespokeasm migrate`, which rewrites source written for another assembler into an instruction set's language. A configuration declares the assemblers it accepts in a new `migrations` section, built from a fixed library of rules; a line it can't convert is kept as a `; MIGRATE:` comment and reported.
 * Added the MOS 6502 and WDC W65C02S example instruction sets (`.a65`, `.a65c`), with every opcode checked against ca65, example programs for Ben Eater's 6502 computer, and migration from ca65 and vasm. Ben Eater's Wozmon migrates unchanged.
 * The Minimal CPU, Minimal 64, Minimal 64x4 and Redux example configurations migrate programs written for Carsten Herting's assemblers (`--from slu4`): all of his published programs, MinOS included, assemble to the same bytes as his assemblers. The configurations also turn on his `<`, `>` and `*`, accept his undotted mnemonics, and fix the Redux `mbr`, `mrb` and `mrr` operands.
@@ -287,7 +289,8 @@ First tracked released
 * Enabled the `reverse_argument_order` instruction option be applied to a specific operand configuration. This slightly changed the configuration file format.
 * Added ability for instructions with operands to have a single "empty operand" variant, e.g., `pop`
 
-[Unreleased]: https://github.com/michaelkamprath/bespokeasm/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/michaelkamprath/bespokeasm/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/michaelkamprath/bespokeasm/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/michaelkamprath/bespokeasm/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/michaelkamprath/bespokeasm/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/michaelkamprath/bespokeasm/compare/v0.7.3...v0.8.0
