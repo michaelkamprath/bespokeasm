@@ -115,7 +115,7 @@ class SelectedRule:
     def inferring_arguments(self, values: dict[str, Any]) -> str:
         """The argument values that make ``times`` come from the data, as source writes them."""
         if self.is_terminated(values):
-            return ' '.join(_argument_text(key, values[key]) for key, _ in self.terminated_when.tests)
+            return ' '.join(self._argument_text(key, values[key]) for key, _ in self.terminated_when.tests)
         return f"'{self.infer_times}'"
 
     def evaluate(self, namespace: str, values: dict[str, Any], apply_times: bool = True) -> Any:
@@ -151,16 +151,16 @@ class SelectedRule:
         keys = [key for key in (self.selector, self.times, self.infer_times) if key is not None and key in values]
         if not keys and self.selector is None and self.when is not None:
             keys = [key for key, _ in self.when.tests if key in values]
-        return ' '.join(_argument_text(key, values[key]) for key in keys)
+        return ' '.join(self._argument_text(key, values[key]) for key in keys)
 
-
-def _argument_text(key: str, value: Any) -> str:
-    """An argument as source writes it: a true boolean is a bare key."""
-    if value is True:
-        return key
-    if value is False:
-        return f'{key}=false'
-    return f'{key}={value}'
+    @staticmethod
+    def _argument_text(key: str, value: Any) -> str:
+        """An argument as source writes it: a true boolean is a bare key."""
+        if value is True:
+            return key
+        if value is False:
+            return f'{key}=false'
+        return f'{key}={value}'
 
 
 @dataclass(frozen=True)
@@ -275,7 +275,7 @@ class AnnotationNamespace:
                 self._error(line_id, f"argument '{spec.name}' must be true or false, not \"{text}\"")
             return lowered == 'true'
         if spec.type == 'integer':
-            value = None if raw.quoted else _parse_integer(text, default_numeric_base)
+            value = None if raw.quoted else self._parse_integer(text, default_numeric_base)
             if value is None:
                 self._error(line_id, f"argument '{spec.name}' must be an integer, not \"{text}\"")
             if spec.minimum is not None and value < spec.minimum:
@@ -332,21 +332,21 @@ class AnnotationNamespace:
         rule = self._value_range_rule(values)
         return rule.basis(values) if rule is not None else ''
 
-
-def _parse_integer(text: str, default_numeric_base: str) -> int | None:
-    sign = 1
-    body = text
-    if body.startswith('-'):
-        sign = -1
-        body = body[1:]
-    elif body.startswith('+'):
-        body = body[1:]
-    if body == '' or not is_string_numeric(body, default_numeric_base):
-        return None
-    try:
-        return sign * parse_numeric_string(body, default_numeric_base)
-    except ValueError:
-        return None
+    @staticmethod
+    def _parse_integer(text: str, default_numeric_base: str) -> int | None:
+        sign = 1
+        body = text
+        if body.startswith('-'):
+            sign = -1
+            body = body[1:]
+        elif body.startswith('+'):
+            body = body[1:]
+        if body == '' or not is_string_numeric(body, default_numeric_base):
+            return None
+        try:
+            return sign * parse_numeric_string(body, default_numeric_base)
+        except ValueError:
+            return None
 
 
 # ---- the framework's own namespace --------------------------------------------
@@ -391,10 +391,6 @@ BUILTIN_NAMESPACES = {LISTING_NAMESPACE.name: LISTING_NAMESPACE}
 
 
 # ---- configuration loading ----------------------------------------------------
-
-def _is_int(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
 
 class _NamespaceLoader:
     def __init__(self, name: str, config: dict, error: ConfigErrorFn) -> None:
@@ -604,7 +600,7 @@ class _NamespaceLoader:
         minimum = config.get('min')
         maximum = config.get('max')
         for key, value in (('min', minimum), ('max', maximum)):
-            if value is not None and not _is_int(value):
+            if value is not None and not self._is_int(value):
                 self._error(f'{path}.{key}', 'must be an integer')
         if minimum is not None and maximum is not None and minimum > maximum:
             self._error(f'{path}.min', f'must not be greater than max ({maximum})')
@@ -696,7 +692,7 @@ class _NamespaceLoader:
                 self._error(path, 'must be true or false')
             return default
         if arg_type == 'integer':
-            if not _is_int(default):
+            if not self._is_int(default):
                 self._error(path, 'must be an integer')
             if (minimum is not None and default < minimum) or (maximum is not None and default > maximum):
                 self._error(path, 'is outside the argument\'s min and max')
@@ -743,7 +739,7 @@ class _NamespaceLoader:
         return Condition(tuple(tests))
 
     def _words_value(self, value, path: str) -> int:
-        if not _is_int(value) or value < 0:
+        if not self._is_int(value) or value < 0:
             self._error(path, 'must be a word count (an integer of at least 0)')
         return value
 
@@ -751,7 +747,7 @@ class _NamespaceLoader:
         if (
             not isinstance(value, list)
             or len(value) != 2
-            or not all(_is_int(item) for item in value)
+            or not all(self._is_int(item) for item in value)
             or value[0] > value[1]
         ):
             self._error(path, 'must be a [min, max] pair of integers with min no greater than max')
@@ -851,6 +847,10 @@ class _NamespaceLoader:
             kind=key, when=when, selector=selector, table=tuple(table), times=times, infer_times=infer_times,
             terminated_when=terminated_when,
         )
+
+    @staticmethod
+    def _is_int(value) -> bool:
+        return isinstance(value, int) and not isinstance(value, bool)
 
 
 def load_annotation_namespaces(section, error: ConfigErrorFn) -> dict[str, AnnotationNamespace]:

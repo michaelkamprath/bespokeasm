@@ -59,7 +59,7 @@ def test_sublime_mnemonic_hover_table_renders_div_table():
         '| `zp_addr` | address | numeric | 8-bit value |\n'
     )
 
-    html = hover._markdown_to_minihtml(markdown, {})
+    html = hover.BespokeAsmHoverListener._markdown_to_minihtml(markdown, {})
 
     assert '<div style="font-family: monospace;">' in html
     assert 'font-weight:500' in html
@@ -78,7 +78,7 @@ def test_sublime_hover_wraps_only_for_description_overflow():
         '| `op2` | register | this description is intentionally long and should wrap |\n'
     )
 
-    html = hover._markdown_to_minihtml(markdown, {})
+    html = hover.BespokeAsmHoverListener._markdown_to_minihtml(markdown, {})
 
     assert '<div style="font-family: monospace;">' in html
     assert 'description' in html.lower()
@@ -111,21 +111,23 @@ def test_sublime_collect_includes_transitive():
 def test_sublime_predefined_constant_heading_uses_compiler_label_color():
     hover = _load_sublime_hover_module()
     markdown = '### `_Start` : Predefined Constant'
-    html = hover._markdown_to_minihtml(markdown, {'compiler_label': '#12AB34', 'instruction': '#445566'})
+    html = hover.BespokeAsmHoverListener._markdown_to_minihtml(
+        markdown, {'compiler_label': '#12AB34', 'instruction': '#445566'},
+    )
     assert '<code style="color:#12AB34;">_Start</code>' in html
 
 
 def test_sublime_definition_hover_uses_usage_colors():
     hover = _load_sublime_hover_module()
     location = {'line': 4, 'col': 2, 'path': '/tmp/example.asm'}
-    html = hover._build_definition_hover('target', location, '/tmp/current.asm', token_color='#123456')
+    html = hover.BespokeAsmHoverListener._build_definition_hover('target', location, '/tmp/current.asm', token_color='#123456')
     assert '<code style="color:#123456;">target</code>' in html
     assert 'Go to definition' in html
 
 
 def test_sublime_hover_adds_bottom_padding_wrapper():
     hover = _load_sublime_hover_module()
-    wrapped = hover._with_hover_padding('<p>content</p>')
+    wrapped = hover.BespokeAsmHoverListener._with_hover_padding('<p>content</p>')
     assert 'padding:0 0 8px 0' in wrapped
     assert '<p>content</p>' in wrapped
 
@@ -192,9 +194,10 @@ def test_sublime_is_definition_at_point_handles_operand_labels():
     view = _View()
     first_point = line_text.index('first')
     second_point = line_text.index('second')
-    assert hover._is_definition_at_point(view, first_point, 'first', hover.LABEL_DEFINITION_PATTERN)
-    assert hover._is_definition_at_point(view, second_point, 'second', hover.LABEL_DEFINITION_PATTERN)
-    assert not hover._is_definition_at_point(view, second_point, 'first', hover.LABEL_DEFINITION_PATTERN)
+    assert hover.BespokeAsmHoverListener._is_definition_at_point(view, first_point, 'first', hover.LABEL_DEFINITION_PATTERN)
+    is_definition_at_point = hover.BespokeAsmHoverListener._is_definition_at_point
+    assert is_definition_at_point(view, second_point, 'second', hover.LABEL_DEFINITION_PATTERN)
+    assert not is_definition_at_point(view, second_point, 'first', hover.LABEL_DEFINITION_PATTERN)
 
 
 # --- Mock helpers for hover point tests ---
@@ -231,17 +234,17 @@ def test_sublime_directive_detection_at_line_start():
 
     # Preprocessor directive at line start
     view = _MockLineView('#include "file.asm"')
-    assert hover._get_directive_at_point(view, 0) == 'include'
-    assert hover._get_directive_at_point(view, 1) == 'include'
-    assert hover._get_directive_at_point(view, 7) == 'include'
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, 0) == 'include'
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, 1) == 'include'
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, 7) == 'include'
     # Past the directive name
-    assert hover._get_directive_at_point(view, 9) is None
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, 9) is None
 
     # Compiler directive at line start
     view = _MockLineView('.org $1000')
-    assert hover._get_directive_at_point(view, 0) == 'org'
-    assert hover._get_directive_at_point(view, 3) == 'org'
-    assert hover._get_directive_at_point(view, 4) is None
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, 0) == 'org'
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, 3) == 'org'
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, 4) is None
 
 
 def test_sublime_directive_detection_after_label():
@@ -251,15 +254,15 @@ def test_sublime_directive_detection_after_label():
     line = 'my_var:  .byte 0xff'
     view = _MockLineView(line)
     dot_pos = line.index('.byte')
-    assert hover._get_directive_at_point(view, dot_pos) == 'byte'
-    assert hover._get_directive_at_point(view, dot_pos + 1) == 'byte'
-    assert hover._get_directive_at_point(view, dot_pos + 4) == 'byte'
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, dot_pos) == 'byte'
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, dot_pos + 1) == 'byte'
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, dot_pos + 4) == 'byte'
 
     # .2byte after label
     line2 = 'ptr:  .2byte 0xffff'
     view2 = _MockLineView(line2)
     dot_pos2 = line2.index('.2byte')
-    assert hover._get_directive_at_point(view2, dot_pos2) == '2byte'
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view2, dot_pos2) == '2byte'
 
 
 def test_sublime_directive_not_detected_in_string():
@@ -268,9 +271,9 @@ def test_sublime_directive_not_detected_in_string():
     line = '.byte ".org should not match"'
     view = _MockLineView(line)
     org_pos = line.index('.org')
-    assert hover._get_directive_at_point(view, org_pos) is None
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, org_pos) is None
     # But .byte at the start should match
-    assert hover._get_directive_at_point(view, 0) == 'byte'
+    assert hover.BespokeAsmHoverListener._get_directive_at_point(view, 0) == 'byte'
 
 
 # --- Register hover tests ---
@@ -284,10 +287,10 @@ def test_sublime_register_detection():
     view = _MockLineView(line)
     a_pos = line.index(' a,') + 1  # position of 'a'
     b_pos = line.index(' b') + 1
-    assert hover._get_register_at_point(view, a_pos) == 'a'
-    assert hover._get_register_at_point(view, b_pos) == 'b'
+    assert hover.BespokeAsmHoverListener._get_register_at_point(view, a_pos) == 'a'
+    assert hover.BespokeAsmHoverListener._get_register_at_point(view, b_pos) == 'b'
     # Position on the instruction, not a register
-    assert hover._get_register_at_point(view, 2) is None
+    assert hover.BespokeAsmHoverListener._get_register_at_point(view, 2) is None
 
 
 # --- Constant value preview tests ---
@@ -303,15 +306,15 @@ def test_sublime_extract_constant_value():
         '  lda MY_CONST',
     ]
     state = _make_view_state(hover, lines)
-    assert hover._extract_constant_value(state, 'MY_CONST') == '$FF'
-    assert hover._extract_constant_value(state, 'OTHER') == '42'
-    assert hover._extract_constant_value(state, 'NONEXISTENT') is None
+    assert hover.BespokeAsmHoverListener._extract_constant_value(state, 'MY_CONST') == '$FF'
+    assert hover.BespokeAsmHoverListener._extract_constant_value(state, 'OTHER') == '42'
+    assert hover.BespokeAsmHoverListener._extract_constant_value(state, 'NONEXISTENT') is None
 
 
 def test_sublime_constant_hover_includes_value():
     hover = _load_sublime_hover_module()
     location = {'line': 0, 'col': 0, 'path': '/tmp/test.asm'}
-    html = hover._build_constant_hover(
+    html = hover.BespokeAsmHoverListener._build_constant_hover(
         'MY_CONST', location, '/tmp/test.asm',
         value_text='$FF', token_color='#aabbcc', number_color='#112233'
     )
@@ -324,7 +327,7 @@ def test_sublime_constant_hover_includes_value():
 def test_sublime_constant_hover_without_value():
     hover = _load_sublime_hover_module()
     location = {'line': 5, 'col': 0, 'path': '/tmp/test.asm'}
-    html = hover._build_constant_hover(
+    html = hover.BespokeAsmHoverListener._build_constant_hover(
         'FOO', location, '/tmp/test.asm',
         value_text=None, token_color='#aabbcc'
     )
@@ -347,7 +350,7 @@ def test_sublime_find_references():
         '  nop',
     ]
     state = _make_view_state(hover, lines)
-    refs = hover._find_references('start', state)
+    refs = hover.BespokeAsmHoverListener._find_references('start', state)
     assert len(refs) == 2
     assert refs[0]['line'] == 1
     assert refs[1]['line'] == 2
@@ -361,7 +364,7 @@ def test_sublime_find_references_no_usages():
         '  nop',
     ]
     state = _make_view_state(hover, lines)
-    refs = hover._find_references('unused_label', state)
+    refs = hover.BespokeAsmHoverListener._find_references('unused_label', state)
     assert len(refs) == 0
 
 
@@ -371,7 +374,7 @@ def test_sublime_label_self_hover_with_references():
         {'line': 5, 'col': 4, 'path': '/tmp/test.asm'},
         {'line': 10, 'col': 6, 'path': '/tmp/test.asm'},
     ]
-    html = hover._build_label_definition_self_hover(
+    html = hover.BespokeAsmHoverListener._build_label_definition_self_hover(
         'my_label', refs, '/tmp/test.asm', token_color='#aabbcc'
     )
     assert '2 references' in html
@@ -382,7 +385,7 @@ def test_sublime_label_self_hover_with_references():
 
 def test_sublime_label_self_hover_no_references():
     hover = _load_sublime_hover_module()
-    html = hover._build_label_definition_self_hover(
+    html = hover.BespokeAsmHoverListener._build_label_definition_self_hover(
         'unused', [], '/tmp/test.asm', token_color='#aabbcc'
     )
     assert 'No references found' in html
@@ -393,7 +396,7 @@ def test_sublime_label_self_hover_cross_file():
     refs = [
         {'line': 3, 'col': 2, 'path': '/tmp/other.asm'},
     ]
-    html = hover._build_label_definition_self_hover(
+    html = hover.BespokeAsmHoverListener._build_label_definition_self_hover(
         'ext_label', refs, '/tmp/test.asm', token_color='#aabbcc'
     )
     assert '1 reference' in html
@@ -415,7 +418,7 @@ def test_sublime_directive_heading_uses_correct_colors():
 
     # Preprocessor: # should have punctuation_preprocessor color, name should have preprocessor color
     md = '### `#include` : Include Source File'
-    html = hover._markdown_to_minihtml(
+    html = hover.BespokeAsmHoverListener._markdown_to_minihtml(
         md, colors, heading_color='#PP00PP', heading_prefix_color='#PPCC00'
     )
     assert '#PPCC00' in html  # prefix color for #
@@ -423,7 +426,7 @@ def test_sublime_directive_heading_uses_correct_colors():
 
     # Compiler directive: no prefix split (. is part of directive)
     md2 = '### `.org` : Set Origin Address'
-    html2 = hover._markdown_to_minihtml(
+    html2 = hover.BespokeAsmHoverListener._markdown_to_minihtml(
         md2, colors, heading_color='#DD00DD', heading_prefix_color=None
     )
     assert '#DD00DD' in html2
@@ -446,7 +449,7 @@ def test_sublime_code_block_colors_preprocessor_directive():
         'data_type': '#D6ADFF',
     }
     lines = ['#create_memzone NAME $1000 $3FFF']
-    html = hover._render_code_block(lines, colors)
+    html = hover.BespokeAsmHoverListener._render_code_block(lines, colors)
     # The # should use punctuation_preprocessor color
     assert '#ED80A2' in html
     # The directive name should use preprocessor color, not instruction
@@ -468,7 +471,7 @@ def test_sublime_code_block_colors_data_type_directive():
         'data_type': '#D6ADFF',
     }
     lines = ['.byte $FF']
-    html = hover._render_code_block(lines, colors)
+    html = hover.BespokeAsmHoverListener._render_code_block(lines, colors)
     # Both . and byte should use data_type color
     assert '#D6ADFF' in html
     # The value should use number color
@@ -489,7 +492,7 @@ def test_sublime_code_block_colors_numeric_prefix_directive():
         'data_type': '#D6ADFF',
     }
     lines = ['.2byte 0xFFFF']
-    html = hover._render_code_block(lines, colors)
+    html = hover.BespokeAsmHoverListener._render_code_block(lines, colors)
     # The . and 2byte should both use data_type color
     assert html.count('#D6ADFF') >= 2  # prefix and name
     # The "2" should NOT use number color — it's part of the directive name
@@ -582,11 +585,11 @@ def test_closing_a_view_forgets_its_state_and_cancels_its_pending_update(monkeyp
         hover, 'sublime',
         types.SimpleNamespace(set_timeout_async=lambda callback, delay=0: scheduled.append(callback)),
     )
-    monkeypatch.setattr(hover, '_update_semantic_regions', updated.append)
+    monkeypatch.setattr(hover.BespokeAsmSemanticListener, '_update_semantic_regions', staticmethod(updated.append))
     closed, other = _MockView(view_id=7), _MockView(view_id=8)
     hover._VIEW_CACHE.update({7: {'lines': ['old']}, 8: {'lines': ['kept']}})
-    hover._schedule_semantic_update(closed)
-    hover._schedule_semantic_update(other)
+    hover.BespokeAsmSemanticListener._schedule_semantic_update(closed)
+    hover.BespokeAsmSemanticListener._schedule_semantic_update(other)
 
     hover.BespokeAsmSemanticListener().on_close(closed)
     for callback in scheduled:
@@ -693,7 +696,7 @@ def test_get_hover_setting_view_override_takes_precedence():
     """A `bespokeasm.hover.<key>` view setting overrides everything else."""
     hover = _load_sublime_hover_module()
     view = _MockView(view_settings={'bespokeasm.hover.mnemonics': False})
-    assert hover._get_hover_setting(view, 'mnemonics', True) is False
+    assert hover.BespokeAsmHoverListener._get_hover_setting(view, 'mnemonics', True) is False
 
 
 def test_get_hover_setting_returns_default_when_no_overrides():
@@ -701,8 +704,8 @@ def test_get_hover_setting_returns_default_when_no_overrides():
     hover = _load_sublime_hover_module()
     view = _MockView()
     with mock.patch.object(hover, '_get_package_settings', return_value=None):
-        assert hover._get_hover_setting(view, 'mnemonics', True) is True
-        assert hover._get_hover_setting(view, 'mnemonics', False) is False
+        assert hover.BespokeAsmHoverListener._get_hover_setting(view, 'mnemonics', True) is True
+        assert hover.BespokeAsmHoverListener._get_hover_setting(view, 'mnemonics', False) is False
 
 
 def test_get_hover_setting_falls_back_to_package_settings():
@@ -711,7 +714,7 @@ def test_get_hover_setting_falls_back_to_package_settings():
     view = _MockView()
     package_settings = _MockSettings(hover={'mnemonics': False})
     with mock.patch.object(hover, '_get_package_settings', return_value=package_settings):
-        assert hover._get_hover_setting(view, 'mnemonics', True) is False
+        assert hover.BespokeAsmHoverListener._get_hover_setting(view, 'mnemonics', True) is False
 
 
 # _get_hover_numeric_setting
@@ -721,7 +724,7 @@ def test_get_hover_numeric_setting_uses_view_override():
     """A numeric `bespokeasm.hover.<key>` view setting overrides everything else."""
     hover = _load_sublime_hover_module()
     view = _MockView(view_settings={'bespokeasm.hover.max_width': 1500})
-    assert hover._get_hover_numeric_setting(view, 'max_width') == 1500
+    assert hover.BespokeAsmHoverListener._get_hover_numeric_setting(view, 'max_width') == 1500
 
 
 def test_get_hover_numeric_setting_returns_default_when_unset():
@@ -729,7 +732,7 @@ def test_get_hover_numeric_setting_returns_default_when_unset():
     hover = _load_sublime_hover_module()
     view = _MockView()
     with mock.patch.object(hover, '_get_package_settings', return_value=None):
-        assert hover._get_hover_numeric_setting(view, 'max_width', default=42) == 42
+        assert hover.BespokeAsmHoverListener._get_hover_numeric_setting(view, 'max_width', default=42) == 42
 
 
 def test_get_hover_numeric_setting_ignores_non_numeric_view_value():
@@ -737,7 +740,7 @@ def test_get_hover_numeric_setting_ignores_non_numeric_view_value():
     hover = _load_sublime_hover_module()
     view = _MockView(view_settings={'bespokeasm.hover.max_width': 'wide'})
     with mock.patch.object(hover, '_get_package_settings', return_value=None):
-        assert hover._get_hover_numeric_setting(view, 'max_width', default=900) == 900
+        assert hover.BespokeAsmHoverListener._get_hover_numeric_setting(view, 'max_width', default=900) == 900
 
 
 # _get_hover_max_width
@@ -747,7 +750,7 @@ def test_get_hover_max_width_uses_configured_value():
     """An explicit `max_width` setting wins over viewport heuristics."""
     hover = _load_sublime_hover_module()
     view = _MockView(view_settings={'bespokeasm.hover.max_width': 1200})
-    assert hover._get_hover_max_width(view, 900) == 1200
+    assert hover.BespokeAsmHoverListener._get_hover_max_width(view, 900) == 1200
 
 
 def test_get_hover_max_width_falls_back_to_viewport_minus_margin():
@@ -755,7 +758,7 @@ def test_get_hover_max_width_falls_back_to_viewport_minus_margin():
     hover = _load_sublime_hover_module()
     view = _MockView(viewport_extent=(1000, 600))
     with mock.patch.object(hover, '_get_package_settings', return_value=None):
-        assert hover._get_hover_max_width(view, 900) == 1000 - hover.HOVER_VIEWPORT_MARGIN
+        assert hover.BespokeAsmHoverListener._get_hover_max_width(view, 900) == 1000 - hover.HOVER_VIEWPORT_MARGIN
 
 
 def test_get_hover_max_width_uses_default_when_viewport_unavailable():
@@ -763,7 +766,7 @@ def test_get_hover_max_width_uses_default_when_viewport_unavailable():
     hover = _load_sublime_hover_module()
     view = _MockView(viewport_extent=None)
     with mock.patch.object(hover, '_get_package_settings', return_value=None):
-        assert hover._get_hover_max_width(view, 555) == 555
+        assert hover.BespokeAsmHoverListener._get_hover_max_width(view, 555) == 555
 
 
 # _get_semantic_setting
@@ -774,14 +777,14 @@ def test_get_semantic_setting_default_when_no_overrides():
     hover = _load_sublime_hover_module()
     view = _MockView()
     with mock.patch.object(hover, '_get_package_settings', return_value=None):
-        assert hover._get_semantic_setting(view) == hover.DEFAULT_SEMANTIC_HIGHLIGHTING
+        assert hover.BespokeAsmSemanticListener._get_semantic_setting(view) == hover.DEFAULT_SEMANTIC_HIGHLIGHTING
 
 
 def test_get_semantic_setting_view_override_takes_precedence():
     """A `bespokeasm.semantic_highlighting` view-setting override beats the default."""
     hover = _load_sublime_hover_module()
     view = _MockView(view_settings={'bespokeasm.semantic_highlighting': False})
-    assert hover._get_semantic_setting(view) is False
+    assert hover.BespokeAsmSemanticListener._get_semantic_setting(view) is False
 
 
 # _handle_hover_navigate
@@ -795,7 +798,7 @@ def test_handle_hover_navigate_opens_bespokeasm_url():
     sublime_module.ENCODED_POSITION = object()
     window = mock.MagicMock()
     view = _MockView(window=window)
-    hover._handle_hover_navigate(view, 'bespokeasm://open?path=/tmp/foo.asm&line=4&col=2')
+    hover.BespokeAsmHoverListener._handle_hover_navigate(view, 'bespokeasm://open?path=/tmp/foo.asm&line=4&col=2')
     window.open_file.assert_called_once_with('/tmp/foo.asm:4:2', sublime_module.ENCODED_POSITION)
 
 
@@ -804,7 +807,7 @@ def test_handle_hover_navigate_ignores_bespokeasm_url_without_path():
     hover = _load_sublime_hover_module()
     window = mock.MagicMock()
     view = _MockView(window=window)
-    hover._handle_hover_navigate(view, 'bespokeasm://open?line=4&col=2')
+    hover.BespokeAsmHoverListener._handle_hover_navigate(view, 'bespokeasm://open?line=4&col=2')
     window.open_file.assert_not_called()
 
 
@@ -813,7 +816,7 @@ def test_handle_hover_navigate_opens_external_url_via_run_command():
     hover = _load_sublime_hover_module()
     window = mock.MagicMock()
     view = _MockView(window=window)
-    hover._handle_hover_navigate(view, 'https://example.com/docs')
+    hover.BespokeAsmHoverListener._handle_hover_navigate(view, 'https://example.com/docs')
     window.run_command.assert_called_once_with('open_url', {'url': 'https://example.com/docs'})
 
 
@@ -821,7 +824,7 @@ def test_handle_hover_navigate_no_window_is_safe():
     """When the view has no window (e.g., during teardown), navigation is a no-op (no exception)."""
     hover = _load_sublime_hover_module()
     view = _MockView(window=None)
-    hover._handle_hover_navigate(view, 'https://example.com')
+    hover.BespokeAsmHoverListener._handle_hover_navigate(view, 'https://example.com')
 
 
 def test_sublime_coordinate_definitions_feed_semantic_map():
@@ -889,7 +892,7 @@ def _roles(rendered_html):
 def test_sublime_code_block_colors_an_annotate_line_like_the_syntax():
     hover = _load_sublime_hover_module()
     line = '#annotate xmin kind=var name=AddW count=2 gap description="a; b"  ; why'
-    assert _roles(hover._render_code_block([line], ROLE_COLORS)) == [
+    assert _roles(hover.BespokeAsmHoverListener._render_code_block([line], ROLE_COLORS)) == [
         ('#', 'punctuation_preprocessor'), ('annotate', 'preprocessor'), ('xmin', 'annotation_namespace'),
         ('kind', 'annotation_argument'), ('=', 'punctuation'), ('var', 'annotation_value'),
         ('name', 'annotation_argument'), ('=', 'punctuation'), ('AddW', 'annotation_value'),
@@ -911,7 +914,7 @@ def test_sublime_code_block_colors_a_continued_annotate_and_a_verbatim_block():
         'def go(): call Go',
         '#endverbatim',
     ]
-    roles = _roles(hover._render_code_block(lines, ROLE_COLORS))
+    roles = _roles(hover.BespokeAsmHoverListener._render_code_block(lines, ROLE_COLORS))
     assert ('\\', 'punctuation') in roles
     # The continuation line is still the directive's arguments.
     assert roles[roles.index(('continued', 'string')) + 2:][:3] == [
@@ -927,7 +930,7 @@ def test_sublime_code_block_colors_a_continued_annotate_and_a_verbatim_block():
 def test_sublime_code_block_colors_labels_strings_and_comments():
     hover = _load_sublime_hover_module()
     lines = ['message: .cstr "Hi; there"  ; greeting', '.loop:']
-    assert _roles(hover._render_code_block(lines, ROLE_COLORS)) == [
+    assert _roles(hover.BespokeAsmHoverListener._render_code_block(lines, ROLE_COLORS)) == [
         ('message', 'label'), (':', 'label_colon'), ('.', 'data_type'), ('cstr', 'data_type'),
         ('"', 'punctuation_string'), ('Hi; there', 'string'), ('"', 'punctuation_string'),
         ('; greeting', 'comment'),
@@ -939,7 +942,7 @@ def test_sublime_code_block_colors_an_immediate_value_as_an_operand():
     # A `#` before a value is the immediate prefix, not a preprocessor directive.
     hover = _load_sublime_hover_module()
     lines = ['lda #$10', 'lda # count', 'lda #count', '#include "x"', '  #if X']
-    assert _roles(hover._render_code_block(lines, ROLE_COLORS)) == [
+    assert _roles(hover.BespokeAsmHoverListener._render_code_block(lines, ROLE_COLORS)) == [
         ('lda', 'instruction'), ('#', 'punctuation'), ('$10', 'number'),
         ('lda', 'instruction'), ('#', 'punctuation'), ('count', 'parameter'),
         ('lda', 'instruction'), ('#', 'punctuation'), ('count', 'parameter'),
@@ -953,9 +956,9 @@ def test_sublime_code_block_colors_directive_aliases_as_data_types():
     hover = _load_sublime_hover_module()
     # The generator fills in the instruction set's aliases; until then the template has none.
     assert 'word' not in hover.CODE_DATA_TYPE_NAMES
-    assert ('word', 'data_type') not in _roles(hover._render_code_block(['.word 1'], ROLE_COLORS))
+    assert ('word', 'data_type') not in _roles(hover.BespokeAsmHoverListener._render_code_block(['.word 1'], ROLE_COLORS))
     hover.CODE_DATA_TYPE_NAMES = hover.CODE_DATA_TYPE_NAMES | set('res word'.split())
-    assert _roles(hover._render_code_block(['.word 1', '.res 4'], ROLE_COLORS)) == [
+    assert _roles(hover.BespokeAsmHoverListener._render_code_block(['.word 1', '.res 4'], ROLE_COLORS)) == [
         ('.', 'data_type'), ('word', 'data_type'), ('1', 'number'),
         ('.', 'data_type'), ('res', 'data_type'), ('4', 'number'),
     ]
@@ -963,7 +966,9 @@ def test_sublime_code_block_colors_directive_aliases_as_data_types():
 
 def test_sublime_markdown_links_become_hyperlinks():
     hover = _load_sublime_hover_module()
-    rendered = hover._render_inline('See [Extended Min](https://github.com/example/extended-min) and `[x](y)`.')
+    rendered = hover.BespokeAsmHoverListener._render_inline(
+        'See [Extended Min](https://github.com/example/extended-min) and `[x](y)`.',
+    )
     assert '<a href="https://github.com/example/extended-min">Extended Min</a>' in rendered
     assert '[x](y)' in rendered          # not a web link: left as written
 
@@ -974,7 +979,7 @@ def test_sublime_annotation_hover_colors_inline_code_by_role():
         'xmin': {'doc': '', 'arguments': {'kind': '', 'name': ''}, 'values': ['addr', 'var']},
         'listing': {'doc': '', 'arguments': {'hide': ''}, 'values': []},
     }
-    render = hover._annotation_code_renderer(ROLE_COLORS, docs)
+    render = hover.BespokeAsmHoverListener._annotation_code_renderer(ROLE_COLORS, docs)
     assert _roles(render('xmin')) == [('xmin', 'annotation_namespace')]
     assert _roles(render('kind')) == [('kind', 'annotation_argument')]
     assert _roles(render('addr')) == [('addr', 'annotation_value')]
@@ -985,5 +990,7 @@ def test_sublime_annotation_hover_colors_inline_code_by_role():
         ('listing', 'annotation_namespace'), ('hide', 'annotation_argument'),
     ]
     assert render('int pa @ 0x0113') is None         # other code keeps the inline code color
-    html = hover._render_markdown('### `kind` : `xmin` Annotation Argument', ROLE_COLORS, code_renderer=render)
+    html = hover.BespokeAsmHoverListener._render_markdown(
+        '### `kind` : `xmin` Annotation Argument', ROLE_COLORS, code_renderer=render,
+    )
     assert _roles(html) == [('kind', 'annotation_argument'), ('xmin', 'annotation_namespace')]

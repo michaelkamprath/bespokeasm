@@ -218,6 +218,8 @@ class PreprocessorLineFactory:
                     current_memzone,
                     preprocessor,
                     condition_stack,
+                    symbol_scope,
+                    active_named_scopes,
                 )
             case _:
                 return []

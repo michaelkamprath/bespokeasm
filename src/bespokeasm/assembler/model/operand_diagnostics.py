@@ -35,42 +35,10 @@ _EXPRESSION_OPERAND_TYPES = {
 }
 
 
-def _plural(count: int, noun: str) -> str:
-    if count == 0:
-        return f'no {noun}s'
-    return f'{count} {noun}{"" if count == 1 else "s"}'
-
-
-def _quote(text: str) -> str:
-    # Operands that are themselves double-quoted strings read better unwrapped.
-    return text if '"' in text else f'"{text}"'
-
-
-def _quote_list(items: Iterable[str]) -> str:
-    return ', '.join(_quote(item) for item in items)
-
-
 def _join_or(items: list[str]) -> str:
     if len(items) <= 1:
         return ''.join(items)
     return ', '.join(items[:-1]) + f', or {items[-1]}'
-
-
-def _without_enclosures(operand_text: str, candidates: list[Operand]) -> str:
-    """``operand_text`` without its enclosures, so `[[vec]]` and `($10,x)` leave `vec` and
-    `$10,x`. Brackets are always removed; parentheses only where a candidate is written in them,
-    since elsewhere they are part of the expression."""
-    depths = {'brackets': 2}
-    for candidate in candidates:
-        if candidate.enclosure_depth > 0:
-            depths[candidate.enclosure] = max(depths.get(candidate.enclosure, 0), candidate.enclosure_depth)
-    for enclosure, depth in depths.items():
-        opener, closer = ENCLOSURES[enclosure]
-        for _ in range(depth):
-            if not encloses_whole(operand_text, opener, closer):
-                break
-            operand_text = operand_text[1:-1].strip()
-    return operand_text
 
 
 def describe_operands(operands: list[Operand]) -> str:
@@ -188,7 +156,7 @@ class OperandMismatchExplainer:
                 )
                 if disallowed is not None:
                     return (
-                        f'the operand combination {_quote_list(self._operands)} is not allowed '
+                        f'the operand combination {self._quote_list(self._operands)} is not allowed '
                         f'for {self._subject}'
                     )
                 continue
@@ -202,7 +170,7 @@ class OperandMismatchExplainer:
 
         if best_failure is None:
             return (
-                f'{self._subject} does not accept the operands {_quote_list(self._operands)}'
+                f'{self._subject} does not accept the operands {self._quote_list(self._operands)}'
             )
         position, candidates, requirement = best_failure
         return self._explain_operand(position, candidates, requirement)
@@ -210,12 +178,12 @@ class OperandMismatchExplainer:
     def _explain_count_mismatch(self, given_count: int, accepted_counts: set[int]) -> str:
         accepted = sorted(accepted_counts)
         if len(accepted) == 1:
-            takes = _plural(accepted[0], 'operand')
+            takes = self._plural(accepted[0], 'operand')
         else:
             takes = f'{" or ".join(str(count) for count in accepted)} operands'
         given = f'{given_count} {"was" if given_count == 1 else "were"} given'
         if given_count > 0:
-            given += f' ({_quote_list(self._operands)})'
+            given += f' ({self._quote_list(self._operands)})'
         return f'{self._subject} takes {takes}, but {given}'
 
     def _first_failing_position(
@@ -244,7 +212,7 @@ class OperandMismatchExplainer:
         self, position: int, candidates: list[Operand], requirement: EnclosureRequirement | None,
     ) -> str:
         operand_text = self._operands[position]
-        prefix = f'operand {position + 1} {_quote(operand_text)} of {self._subject}'
+        prefix = f'operand {position + 1} {self._quote(operand_text)} of {self._subject}'
         if requirement is not None and any(
             self._accepts(candidate, operand_text)
             for candidate in candidates if not allowed_by_enclosure(candidate, requirement)
@@ -273,7 +241,7 @@ class OperandMismatchExplainer:
             if not operand_text:
                 return f'{prefix}: "{IMMEDIATE_PREFIX}" must be followed by a value'
         if expects_expression:
-            expression_text = _without_enclosures(operand_text, candidates)
+            expression_text = self._without_enclosures(operand_text, candidates)
         # A `+`-separated value and index isn't one expression, so report the expected form instead.
         plus_indexed = any(
             candidate.type == OperandType.INDIRECT_INDEXED_NUMERIC and candidate.index_separator == '+'
@@ -288,11 +256,43 @@ class OperandMismatchExplainer:
                 expression = None
             if expression is not None and expression.contains_register_labels(self._registers):
                 used = sorted(expression.contained_labels() & self._registers)
-                return f'{prefix} uses register {_quote_list(used)} in a numeric expression'
+                return f'{prefix} uses register {self._quote_list(used)} in a numeric expression'
         expected = describe_operands(candidates)
         if expected:
             return f'{prefix} is not valid; expected {expected}'
         return f'{prefix} is not valid'
+
+    @staticmethod
+    def _without_enclosures(operand_text: str, candidates: list[Operand]) -> str:
+        """``operand_text`` without its enclosures, so `[[vec]]` and `($10,x)` leave `vec` and
+        `$10,x`. Brackets are always removed; parentheses only where a candidate is written in them,
+        since elsewhere they are part of the expression."""
+        depths = {'brackets': 2}
+        for candidate in candidates:
+            if candidate.enclosure_depth > 0:
+                depths[candidate.enclosure] = max(depths.get(candidate.enclosure, 0), candidate.enclosure_depth)
+        for enclosure, depth in depths.items():
+            opener, closer = ENCLOSURES[enclosure]
+            for _ in range(depth):
+                if not encloses_whole(operand_text, opener, closer):
+                    break
+                operand_text = operand_text[1:-1].strip()
+        return operand_text
+
+    @staticmethod
+    def _plural(count: int, noun: str) -> str:
+        if count == 0:
+            return f'no {noun}s'
+        return f'{count} {noun}{"" if count == 1 else "s"}'
+
+    @staticmethod
+    def _quote_list(items: Iterable[str]) -> str:
+        return ', '.join(OperandMismatchExplainer._quote(item) for item in items)
+
+    @staticmethod
+    def _quote(text: str) -> str:
+        # Operands that are themselves double-quoted strings read better unwrapped.
+        return text if '"' in text else f'"{text}"'
 
 
 def explain_operand_mismatch(

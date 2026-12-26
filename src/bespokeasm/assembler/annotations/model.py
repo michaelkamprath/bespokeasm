@@ -41,21 +41,6 @@ def symbol_scope_name(symbol: str) -> str:
     return _SCOPE_NAMES[SymbolScopeType.get_symbol_scope(symbol)]
 
 
-def _terminator_text(element: int, terminator: int | None) -> str:
-    value = '' if terminator is None else f'{terminator} '
-    return f'{value}terminator' if element == 1 else f'{element}-word {value}terminator'
-
-
-def _found_data(size: int) -> str:
-    if size == 0:
-        return 'no data follows it'
-    return f'{_plural(size, "word")} of data {"follows" if size == 1 else "follow"} it'
-
-
-def _plural(count: int, noun: str) -> str:
-    return f'{count} {noun}' if count == 1 else f'{count} {noun}s'
-
-
 @dataclass
 class Annotation:
     """One validated ``#annotate`` line."""
@@ -150,7 +135,7 @@ class ExportModel:
                     f"'{symbol.name}' is annotated as "
                     f'{annotation.namespace.data_size.inferring_arguments(annotation.arguments)}, '
                     'which needs its data to end '
-                    f'with a {_terminator_text(element, terminator)}, but it ends with {found} '
+                    f'with a {self._terminator_text(element, terminator)}, but it ends with {found} '
                     f"(annotation '{annotation.name}')",
                 )
 
@@ -226,21 +211,21 @@ class ExportModel:
             if symbol.size < minimum * element:
                 needs = f'at least one {element}-word element'
                 if terminated:
-                    needs += f' and a {_terminator_text(element, None)}'
+                    needs += f' and a {ExportModel._terminator_text(element, None)}'
             else:
                 needs = f'a whole number of {element}-word elements'
             raise AssemblerError(
                 symbol.line_id,
                 f"'{symbol.name}' is annotated as {namespace.data_size_basis(annotation.arguments)}, "
-                f"which needs {needs}, but {_found_data(symbol.size)} (annotation '{annotation.name}')",
+                f"which needs {needs}, but {ExportModel._found_data(symbol.size)} (annotation '{annotation.name}')",
             )
         if expected is None or expected == symbol.size:
             return
-        found = _found_data(symbol.size)
+        found = ExportModel._found_data(symbol.size)
         basis = annotation.namespace.data_size_basis(annotation.arguments)
         annotated = (
-            f'as {basis}, which needs {_plural(expected, "word")},' if basis
-            else f'as {_plural(expected, "word")}'
+            f'as {basis}, which needs {ExportModel._plural(expected, "word")},' if basis
+            else f'as {ExportModel._plural(expected, "word")}'
         )
         raise AssemblerError(
             symbol.line_id,
@@ -266,3 +251,18 @@ class ExportModel:
                     f"annotation '{annotation.name}': '{spec.name}' names unknown symbol '{target}'",
                 )
             annotation.resolved_symbols[spec.name] = value
+
+    @staticmethod
+    def _found_data(size: int) -> str:
+        if size == 0:
+            return 'no data follows it'
+        return f'{ExportModel._plural(size, "word")} of data {"follows" if size == 1 else "follow"} it'
+
+    @staticmethod
+    def _terminator_text(element: int, terminator: int | None) -> str:
+        value = '' if terminator is None else f'{terminator} '
+        return f'{value}terminator' if element == 1 else f'{element}-word {value}terminator'
+
+    @staticmethod
+    def _plural(count: int, noun: str) -> str:
+        return f'{count} {noun}' if count == 1 else f'{count} {noun}s'

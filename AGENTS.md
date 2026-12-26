@@ -88,6 +88,7 @@ Release checklist:
 ### Project Coding Best Practices
 - Keep shell completion paths lightweight by avoiding heavy imports at CLI import time; route completion invocations to `completion_cli.entry_point()` and lazily import heavy modules inside command handlers.
 - If helpers move between modules, update tests to import from the new module rather than re-exporting unused symbols just for tests.
+- A private helper used only by one class belongs in that class, not at module level. Make it a `@staticmethod` when it needs neither `self` nor `cls` (formatting text, checking a value), and a `@classmethod` only when it uses the class. A helper used only by the subclasses of one base class belongs on the base class, so no module imports another module's private names. Module-level private functions are for helpers that module-level code or more than one unrelated class uses.
 - Always run `uv run --locked pre-commit run --all-files` and `uv run --locked pytest -q` after changes to properly lint and test the code. Use uv to run both checks in the project environment.
 - Flow-counter metadata, directives, and coordinate declarations must be emission-inert. When changing flow analysis or adding flow annotations to example programs, byte-compare the assembled output against a pre-change baseline (compile the prior source from git history and `cmp` the binaries). The test suite alone has missed emission bugs that byte-comparison caught, and byte identity is the feature's core guarantee.
 

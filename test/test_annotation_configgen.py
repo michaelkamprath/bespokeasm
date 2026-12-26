@@ -390,13 +390,13 @@ def test_sublime_annotation_hover_lookup(config_path):
     from bespokeasm.configgen.hover_docs import build_hover_docs
     docs = build_hover_docs(AssemblerModel(config_path, 0, DiagnosticReporter()), 0)['annotations']
     for column, expected in ANNOTATE_LOOKUPS:
-        assert _first_line(hover._get_annotation_doc(ANNOTATE_LINE, column, docs)) == expected, column
-    assert hover._get_annotation_doc('#if kind == 1', 5, docs) is None
+        assert _first_line(hover.BespokeAsmHoverListener._get_annotation_doc(ANNOTATE_LINE, column, docs)) == expected, column
+    assert hover.BespokeAsmHoverListener._get_annotation_doc('#if kind == 1', 5, docs) is None
     for column, expected in VERBATIM_LOOKUPS:
-        assert _first_line(hover._get_annotation_doc(VERBATIM_LINE, column, docs)) == expected, column
+        assert _first_line(hover.BespokeAsmHoverListener._get_annotation_doc(VERBATIM_LINE, column, docs)) == expected, column
     listing = '#annotate listing heading="kind" hide'
-    assert _first_line(hover._get_annotation_doc(listing, listing.index('kind') + 1, docs)) is None
-    assert _first_line(hover._get_annotation_doc(listing, listing.index('hide') + 1, docs)) == (
+    assert _first_line(hover.BespokeAsmHoverListener._get_annotation_doc(listing, listing.index('kind') + 1, docs)) is None
+    assert _first_line(hover.BespokeAsmHoverListener._get_annotation_doc(listing, listing.index('hide') + 1, docs)) == (
         '### `hide` : `listing` Annotation Argument'
     )
 
@@ -508,7 +508,7 @@ def test_sublime_plugin_skips_function_calls_but_not_symbols_of_the_same_name(co
     usages = [offset - line for offset, _ in regions['bespokeasm_constant_usages']]
     assert usages == [8, 17, 28]
     state = {'lines': text.splitlines(), 'current_path': None}
-    assert [ref['col'] for ref in hover._find_references('LSB', state)] == [8, 17, 28]
+    assert [ref['col'] for ref in hover.BespokeAsmHoverListener._find_references('LSB', state)] == [8, 17, 28]
 
 
 def test_generated_sublime_plugin_only_handles_its_own_package(config_path, tmp_path):
@@ -580,9 +580,9 @@ def _sublime_semantic_regions(hover, text: str) -> dict:
 
     hover.sublime = types.SimpleNamespace(Region=Region, DRAW_SOLID_UNDERLINE=0)
     hover._is_bespokeasm_view = lambda view: True
-    hover._get_semantic_setting = lambda view: True
+    hover.BespokeAsmSemanticListener._get_semantic_setting = lambda view: True
     view = View(text)
-    hover._update_semantic_regions(view)
+    hover.BespokeAsmSemanticListener._update_semantic_regions(view)
     return view.regions
 
 
@@ -682,7 +682,7 @@ def test_sublime_code_block_colors_each_instruction_on_a_line(config_path, tmp_p
     gets the instruction color, as in the editor, not only the first."""
     hover = _generated_sublime_plugin(config_path, tmp_path)
     colors = {'instruction': '#000001', 'parameter': '#000002'}
-    rendered = hover._render_code_block(['  ld a, b, c  mv a, b'], colors)
+    rendered = hover.BespokeAsmHoverListener._render_code_block(['  ld a, b, c  mv a, b'], colors)
     words = re.findall(r'<span style="color:([^;]+);">(\w+)</span>', rendered)
     assert words == [
         ('#000001', 'ld'), ('#000002', 'a'), ('#000002', 'b'), ('#000002', 'c'),
@@ -873,7 +873,7 @@ def test_sublime_plugin_reads_annotate_continuations_as_arguments(config_path, t
     hover = _generated_sublime_plugin(config_path, tmp_path)
     assert hover._mask_non_assembly_text(ANNOTATE_CONTINUED_SOURCE) == MASKED_ANNOTATE_CONTINUED_SOURCE
     assert [
-        hover._annotate_continuation_start(lambda row: ANNOTATE_CONTINUED_SOURCE[row], row)
+        hover.BespokeAsmHoverListener._annotate_continuation_start(lambda row: ANNOTATE_CONTINUED_SOURCE[row], row)
         for row in range(len(ANNOTATE_CONTINUED_SOURCE))
     ] == ANNOTATE_CONTINUATION_STARTS
     constants = hover._build_definition_map(
@@ -881,7 +881,7 @@ def test_sublime_plugin_reads_annotate_continuations_as_arguments(config_path, t
     )
     assert sorted(constants) == ['NOTE', 'UART']
     for line, column, expected in PART_HOVER_CASES:
-        assert hover._get_annotation_doc(line, column, PART_HOVER_DOCS) == expected, (line, column)
+        assert hover.BespokeAsmHoverListener._get_annotation_doc(line, column, PART_HOVER_DOCS) == expected, (line, column)
 
 
 ANNOTATE_NODE_PROBE = r"""
@@ -973,8 +973,8 @@ def test_sublime_hover_reads_a_built_in_symbol_whole(config_path, tmp_path):
     hover = _generated_sublime_plugin(config_path, tmp_path)
     view = _LineView(BUILTIN_SYMBOL_LINE)
     for column in BUILTIN_SYMBOL_COLUMNS:
-        assert hover._get_token_at_point(view, column) == '__OUTPUT_FORMAT__', column
-    assert hover._get_token_at_point(view, 26) == 'xmin'
+        assert hover.BespokeAsmHoverListener._get_token_at_point(view, column) == '__OUTPUT_FORMAT__', column
+    assert hover.BespokeAsmHoverListener._get_token_at_point(view, 26) == 'xmin'
 
 
 def test_vscode_hover_reads_a_built_in_symbol_whole(config_path, tmp_path):

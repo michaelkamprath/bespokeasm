@@ -13,8 +13,6 @@ from bespokeasm.migrate.lexer import directive_name
 from bespokeasm.migrate.lexer import Element
 from bespokeasm.migrate.lexer import elements
 from bespokeasm.migrate.lexer import Line
-from bespokeasm.migrate.rules import _check_keys
-from bespokeasm.migrate.rules import _mapping
 from bespokeasm.migrate.rules import MigrationContext
 from bespokeasm.migrate.rules import Rule
 
@@ -340,8 +338,8 @@ class BareData(Rule):
 
     @classmethod
     def load(cls, params, path, env):
-        params = _mapping(params, path, env)
-        _check_keys(params, {'sizing'}, path, env)
+        params = cls._mapping(params, path, env)
+        cls._check_keys(params, {'sizing'}, path, env)
         sizing = params.get('sizing')
         if sizing not in _SIZINGS:
             env.error(f'{path}.sizing', f'must be one of {", ".join(sorted(_SIZINGS))}')
@@ -405,8 +403,8 @@ class CharLiterals(Rule):
 
     @classmethod
     def load(cls, params, path, env):
-        params = _mapping(params, path, env)
-        _check_keys(params, {'double_quoted'}, path, env)
+        params = cls._mapping(params, path, env)
+        cls._check_keys(params, {'double_quoted'}, path, env)
         if params.get('double_quoted') is not True:
             env.error(f'{path}.double_quoted', 'must be true')
         return cls()
@@ -461,8 +459,8 @@ class MutedOrigin(Rule):
     def load(cls, params, path, env):
         if params in (None, True):
             return cls()
-        params = _mapping(params, path, env)
-        _check_keys(params, {'image_start'}, path, env)
+        params = cls._mapping(params, path, env)
+        cls._check_keys(params, {'image_start'}, path, env)
         start = params.get('image_start')
         if isinstance(start, bool) or not isinstance(start, int) or start < 0:
             env.error(f'{path}.image_start', 'must be an address, such as 0x2000')

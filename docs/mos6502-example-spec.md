@@ -555,6 +555,12 @@ ca65's `.ifdef X` and `.def(X)` are true once `X` is defined as a label or const
 - Not chosen: migrate converting a `NAME := value` that is only tested in conditions into `#define NAME value`. It would add a second way to configure source, and needs whole-project knowledge that one-file migration doesn't have.
 - Fix the include-guard bug found in milestone 7 here: a guard `#ifndef X` / `#define X` in an included file hides the whole block. msbasic includes files inside conditions.
 
+**11.1 notes (Dec 25, 2026).** The include-guard bug was fixed separately in 0.10.0 (conditions evaluated once, where they are reached).
+
+- **What counts as defined:** address labels, constants and operand labels on compiled lines read before the condition, muted lines included, and the configuration's predefined constants and data-block labels, which exist before the first line. A definition in an inactive block doesn't count. Counter coordinates don't count: they are flow constructs, not labels.
+- **Scope:** a name resolves as `get_label_value` resolves it at that line: an active named scope with the name's prefix, else the local, file and global scopes. Each scope records the names defined so far apart from label values, because address labels get values only after the source is read; `SymbolScope.declare_label` routes a name as `set_label_value` does.
+- **Names:** `#ifdef` takes any label name as well as any `#define` name, so `.local` and one-character names work; before, only names of two or more word characters did.
+
 ### 11.2 Boolean conditions: extend the expression parser
 
 `#if` already parses each side of its comparison with the same expression parser that instructions and data use; only its top-level `<expr> <comparison> <expr>` split is special, and it rejects mixing `&&`, `||` and grouping.

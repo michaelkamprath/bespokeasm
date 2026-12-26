@@ -52,66 +52,60 @@ class Rule:
     def apply(self, lines: list[Line], context: MigrationContext) -> None:
         raise NotImplementedError
 
+    @staticmethod
+    def _mapping(params, path: str, env: LoadEnvironment) -> dict:
+        if not isinstance(params, dict) or not params:
+            env.error(path, 'must be a mapping with at least one entry')
+        return params
 
-# ---- parameter checks ---------------------------------------------------------
+    @staticmethod
+    def _names(params, path: str, env: LoadEnvironment) -> list[str]:
+        if not isinstance(params, list) or not params:
+            env.error(path, 'must be a list with at least one name')
+        for index, name in enumerate(params):
+            if not isinstance(name, str) or directive_name(name) is None:
+                env.error(f'{path}[{index}]', 'must be a directive name')
+        return params
 
+    @staticmethod
+    def _string(params: dict, key: str, path: str, env: LoadEnvironment, *, default: str | None = None) -> str | None:
+        value = params.get(key, default)
+        if value is not None and (not isinstance(value, str) or not value):
+            env.error(f'{path}.{key}', 'must be a non-empty string')
+        return value
 
-def _mapping(params, path: str, env: LoadEnvironment) -> dict:
-    if not isinstance(params, dict) or not params:
-        env.error(path, 'must be a mapping with at least one entry')
-    return params
+    @staticmethod
+    def _check_keys(params: dict, allowed: set[str], path: str, env: LoadEnvironment) -> None:
+        for key in params:
+            if key not in allowed:
+                choices = ', '.join(f'"{name}"' for name in sorted(allowed))
+                env.error(f'{path}.{key}', f'is not a parameter of this rule; it takes {choices}')
 
+    @staticmethod
+    def _is_assignment(code: str, end: int) -> bool:
+        """Whether the word ending at ``end`` is the symbol of an assignment, as in `name = 1`."""
+        rest = code[end:].lstrip()
+        return rest.startswith(('=', ':=')) or re.match(r'(?i)(?:equ|eq|set)\b', rest) is not None
 
-def _names(params, path: str, env: LoadEnvironment) -> list[str]:
-    if not isinstance(params, list) or not params:
-        env.error(path, 'must be a list with at least one name')
-    for index, name in enumerate(params):
-        if not isinstance(name, str) or directive_name(name) is None:
-            env.error(f'{path}[{index}]', 'must be a directive name')
-    return params
+    @staticmethod
+    def _directive_at(line: Line, names: dict[str, object], context: MigrationContext):
+        """The entry of ``names`` for the directive that begins the line's statement, if any.
 
-
-def _string(params: dict, key: str, path: str, env: LoadEnvironment, *, default: str | None = None) -> str | None:
-    value = params.get(key, default)
-    if value is not None and (not isinstance(value, str) or not value):
-        env.error(f'{path}.{key}', 'must be a non-empty string')
-    return value
-
-
-def _check_keys(params: dict, allowed: set[str], path: str, env: LoadEnvironment) -> None:
-    for key in params:
-        if key not in allowed:
-            choices = ', '.join(f'"{name}"' for name in sorted(allowed))
-            env.error(f'{path}.{key}', f'is not a parameter of this rule; it takes {choices}')
-
-
-# ---- matching statements --------------------------------------------------------
-
-
-def _is_assignment(code: str, end: int) -> bool:
-    """Whether the word ending at ``end`` is the symbol of an assignment, as in `name = 1`."""
-    rest = code[end:].lstrip()
-    return rest.startswith(('=', ':=')) or re.match(r'(?i)(?:equ|eq|set)\b', rest) is not None
-
-
-def _directive_at(line: Line, names: dict[str, object], context: MigrationContext):
-    """The entry of ``names`` for the directive that begins the line's statement, if any.
-
-    A source name matches with or without a leading `.` or `#`, in any case. A bare word
-    matches only where it can't be an instruction or the symbol of an assignment.
-    """
-    statement = line.statement()
-    if statement.head is None:
-        return None, statement
-    name = directive_name(statement.head)
-    if name not in names:
-        return None, statement
-    bare = statement.head[0] not in '.#'
-    if bare and statement.head.lower() in context.mnemonics:
-        return None, statement
-    if _is_assignment(line.code, statement.head_span[1]):
-        return None, statement
-    return names[name], statement
+        A source name matches with or without a leading `.` or `#`, in any case. A bare word
+        matches only where it can't be an instruction or the symbol of an assignment.
+        """
+        statement = line.statement()
+        if statement.head is None:
+            return None, statement
+        name = directive_name(statement.head)
+        if name not in names:
+            return None, statement
+        bare = statement.head[0] not in '.#'
+        if bare and statement.head.lower() in context.mnemonics:
+            return None, statement
+        if Rule._is_assignment(line.code, statement.head_span[1]):
+            return None, statement
+        return names[name], statement
 
 
 # ---- rule kinds -------------------------------------------------------------------
@@ -128,7 +122,7 @@ class RenameDirectives(Rule):
     @classmethod
     def load(cls, params, path, env):
         renames = {}
-        for source, target in _mapping(params, path, env).items():
+        for source, target in cls._mapping(params, path, env).items():
             if not isinstance(source, str) or directive_name(source) is None:
                 env.error(f'{path}.{source}', 'must be a directive name')
             # A target may give the directive fixed arguments, as `.align 2` does for `even`.
@@ -144,7 +138,7 @@ class RenameDirectives(Rule):
         for line in lines:
             if not line.active:
                 continue
-            target, statement = _directive_at(line, self.renames, context)
+            target, statement = self._directive_at(line, self.renames, context)
             # A directive already written as its target, in any case, is left as it is.
             if target is not None and statement.head.lower() != target.lower():
                 line.replace([(*statement.head_span, target)])
@@ -159,11 +153,11 @@ class DropDirectives(Rule):
 
     @classmethod
     def load(cls, params, path, env):
-        return cls(_names(params, path, env))
+        return cls(cls._names(params, path, env))
 
     def apply(self, lines, context):
         for line in lines:
-            if line.active and _directive_at(line, self.names, context)[0]:
+            if line.active and self._directive_at(line, self.names, context)[0]:
                 line.dropped = True
 
 
@@ -213,14 +207,14 @@ class Unsupported(Rule):
         while index < len(lines):
             line = lines[index]
             if line.active:
-                end_names, statement = _directive_at(line, self.blocks, context)
+                end_names, statement = self._directive_at(line, self.blocks, context)
                 if end_names is not None:
                     name = re.match(r'\s*([A-Za-z_][\w.]*)', line.code[statement.operands_start:])
                     if name is not None:
                         defined[name.group(1).lower()] = (statement.head, line.number)
                     index = self._report_block(lines, index, statement.head, end_names)
                     continue
-                if _directive_at(line, self.names, context)[0]:
+                if self._directive_at(line, self.names, context)[0]:
                     line.reports.append(f'{statement.head} is not supported')
                 elif statement.head is not None and statement.head.lower() in defined:
                     head, number = defined[statement.head.lower()]
@@ -259,9 +253,9 @@ class LocalLabels(Rule):
 
     @classmethod
     def load(cls, params, path, env):
-        params = _mapping(params, path, env)
-        _check_keys(params, {'prefix', 'suffix'}, path, env)
-        prefix, suffix = _string(params, 'prefix', path, env), _string(params, 'suffix', path, env)
+        params = cls._mapping(params, path, env)
+        cls._check_keys(params, {'prefix', 'suffix'}, path, env)
+        prefix, suffix = cls._string(params, 'prefix', path, env), cls._string(params, 'suffix', path, env)
         if (prefix is None) == (suffix is None):
             env.error(path, 'takes either "prefix" or "suffix"')
         return cls(prefix, suffix)
@@ -355,7 +349,7 @@ class ColonlessLabels(Rule):
             if not line.active:
                 continue
             match = self._LABEL.match(line.code)
-            if match is None or _is_assignment(line.code, match.end()):
+            if match is None or self._is_assignment(line.code, match.end()):
                 continue
             name = match.group(1)
             if name.startswith('.') and directive_name(name) in context.directive_names:
@@ -372,9 +366,9 @@ class OriginAssignment(Rule):
 
     @classmethod
     def load(cls, params, path, env):
-        params = _mapping(params, path, env) if params not in (None, True) else {}
-        _check_keys(params, {'symbol'}, path, env)
-        return cls(_string(params, 'symbol', path, env, default='*'))
+        params = cls._mapping(params, path, env) if params not in (None, True) else {}
+        cls._check_keys(params, {'symbol'}, path, env)
+        return cls(cls._string(params, 'symbol', path, env, default='*'))
 
     def apply(self, lines, context):
         for line in lines:
@@ -397,8 +391,8 @@ class OperandPrefixes(Rule):
 
     @classmethod
     def load(cls, params, path, env):
-        params = _mapping(params, path, env)
-        _check_keys(params, {'drop', 'unsupported'}, path, env)
+        params = cls._mapping(params, path, env)
+        cls._check_keys(params, {'drop', 'unsupported'}, path, env)
         lists = {}
         for key in ('drop', 'unsupported'):
             value = params.get(key, [])
@@ -435,9 +429,9 @@ class CurrentAddressSymbol(Rule):
 
     @classmethod
     def load(cls, params, path, env):
-        params = _mapping(params, path, env)
-        _check_keys(params, {'symbol'}, path, env)
-        symbol = _string(params, 'symbol', path, env)
+        params = cls._mapping(params, path, env)
+        cls._check_keys(params, {'symbol'}, path, env)
+        symbol = cls._string(params, 'symbol', path, env)
         if symbol is None:
             env.error(f'{path}.symbol', 'is required')
         return cls(symbol)
@@ -467,8 +461,8 @@ class StringEscapes(Rule):
 
     @classmethod
     def load(cls, params, path, env):
-        params = _mapping(params, path, env)
-        _check_keys(params, {'doubled_quotes', 'backslash'}, path, env)
+        params = cls._mapping(params, path, env)
+        cls._check_keys(params, {'doubled_quotes', 'backslash'}, path, env)
         if 'doubled_quotes' in params and params['doubled_quotes'] is not True:
             env.error(f'{path}.doubled_quotes', 'must be true')
         if 'backslash' in params and params['backslash'] != 'literal':
@@ -570,7 +564,7 @@ class TerminatedStrings(Rule):
             statement = line.statement()
             if statement.head is None or statement.head.lower() != '.byte':
                 continue
-            literal = self._string(line, statement.operands_start, context.string_terminator)
+            literal = self._string_literal(line, statement.operands_start, context.string_terminator)
             if literal is None:
                 continue
             previous = lines[index - 2] if index >= 2 else None
@@ -591,7 +585,7 @@ class TerminatedStrings(Rule):
             head = statement.head_span
             line.replace([(head[0], len(line.code.rstrip()), f'.cstr {literal}')])
 
-    def _string(self, line: Line, start: int, terminator: int) -> str | None:
+    def _string_literal(self, line: Line, start: int, terminator: int) -> str | None:
         """The values after `start` as one double-quoted string without its terminator, or None."""
         masked, text = line.code, line.text
         values, begin = [], start

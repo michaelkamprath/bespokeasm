@@ -9,11 +9,11 @@ Changes that are planned but not implemented yet:
 
 * Add ability for an instruction to have order agnostic operands. That is, `instr a, b` is the same as `instr b, a`. This allows `swap` to occupy less instruction space.
 * Create a "align if needed" preprocessor directive paid that generates an `.align` directive if the bytecode in between the pair isn't naturally on the same page and can fit on the same page if aligned. An error would be benerated if the block of code can't fit on the same page regardless of alignment.
-* Update the `#ifdef` and related preprocessor directives to include detection of labels and constants.
 * Allow multiple `cstr` defininitions on the same line
 
 
 ## [Unreleased]
+* `#ifdef` and `#ifndef` can now use labels and constants if they are defined on earlier lines. Also available are the instruction set's predefined constants. For example, `#ifndef SIZE` / `SIZE = 16` / `#endif` gives a constant a default that an including file can set first. Names resolve by scope as they do in expressions. This is a **behavior change**, as conditional compilation used to only reconize symbols defined by `#define` or on the command line.
 
 ## [0.10.0]
 * Added `bespokeasm migrate`, which rewrites source written for another assembler into an instruction set's language. A configuration declares the assemblers it accepts in a new `migrations` section, built from a fixed library of rules; a line it can't convert is kept as a `; MIGRATE:` comment and reported.

@@ -22,6 +22,7 @@ from bespokeasm.assembler.line_object.counter_coordinate_line import CounterCoor
 from bespokeasm.assembler.line_object.directive_line.address import AddressOrgLine
 from bespokeasm.assembler.line_object.directive_line.factory import SetMemoryZoneLine
 from bespokeasm.assembler.line_object.factory import LineOjectFactory
+from bespokeasm.assembler.line_object.instruction_line import InstructionLine
 from bespokeasm.assembler.line_object.label_line import LabelLine
 from bespokeasm.assembler.line_object.preprocessor_line.annotate import AnnotationLine
 from bespokeasm.assembler.line_object.preprocessor_line.condition_line import CONDITIONAL_LINE_PREFIX_LIST
@@ -75,6 +76,11 @@ class AssemblyFile:
     @property
     def symbol_scope(self) -> SymbolScope:
         return self._symbol_scope
+
+    def _declare_label(self, label: str, lobj: LineObject) -> None:
+        """Record a label or constant defined by a line just read, in the scope it will be set in."""
+        if not self._named_scope_manager.declare_label(label, lobj.line_id, lobj.active_named_scopes):
+            lobj.symbol_scope.declare_label(label)
 
     def load_line_objects(
                 self,
@@ -249,6 +255,13 @@ class AssemblyFile:
                                 lobj.symbol_scope = current_scope
                                 lobj.active_named_scopes = active_named_scopes
                                 lobj.diagnostic_reporter = self._diagnostic_reporter
+                                # Record the labels and constants this line defines, so that an
+                                # #ifdef on a later line sees them before they have values.
+                                if isinstance(lobj, LabelLine):
+                                    self._declare_label(lobj.get_label(), lobj)
+                                elif isinstance(lobj, InstructionLine) and lobj.has_operand_labels:
+                                    for operand_label in lobj.operand_label_names:
+                                        self._declare_label(operand_label, lobj)
                                 if isinstance(lobj, CounterCoordinateLine):
                                     if not isa_model.flow_counters_enabled:
                                         self._diagnostic_reporter.error(

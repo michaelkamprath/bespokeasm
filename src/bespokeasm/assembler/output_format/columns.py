@@ -35,11 +35,6 @@ ALIGNMENTS = ('left', 'right')
 DEFAULT_SEPARATOR = '  '
 
 
-def _first_value(row: dict[str, Any], fields: tuple[str, ...]) -> Any:
-    """The value of the first of these fields that has one, else None."""
-    return next((row[field] for field in fields if row.get(field) not in (None, '')), None)
-
-
 @dataclass(frozen=True)
 class Column:
     field: tuple[str, ...] | None      # the cell shows the first of these fields that has a value
@@ -53,23 +48,17 @@ class Column:
     def cell(self, row: dict[str, Any], key: dict[str, Any]) -> str:
         """This column's text for a row; ``key`` holds the values ``by`` is looked up in."""
         if self.by is None:
-            return format_value(_first_value(row, self.field), self.format)
+            return format_value(self._first_value(row, self.field), self.format)
         selected = key.get(self.by)
         for value, fields, spec in self.cases:
             if value == selected:
-                return format_value(_first_value(row, fields), spec)
+                return format_value(self._first_value(row, fields), spec)
         return ''
 
-
-def _field_names(field: Any, path: str, fields: dict[str, Any], error: ColumnErrorFn) -> tuple[str, ...]:
-    """A ``field`` setting, a field name or a non-empty list of them, as a tuple of names."""
-    names = field if isinstance(field, list) else [field]
-    if not names or not all(isinstance(name, str) for name in names):
-        error(path, 'must be a field name, or a list of field names')
-    for name in names:
-        if name not in fields:
-            error(path, f'names unknown field "{name}"; known fields are {", ".join(sorted(fields))}')
-    return tuple(names)
+    @staticmethod
+    def _first_value(row: dict[str, Any], fields: tuple[str, ...]) -> Any:
+        """The value of the first of these fields that has one, else None."""
+        return next((row[field] for field in fields if row.get(field) not in (None, '')), None)
 
 
 class ColumnTable:
@@ -138,7 +127,7 @@ class ColumnTable:
             if by is not None:
                 cases = cls._load_cases(entry, path, fields, enum_fields, error)
             else:
-                field = _field_names(field, f'{path}.field', fields, error)
+                field = cls._field_names(field, f'{path}.field', fields, error)
             header = entry.get('header', '')
             if not isinstance(header, str):
                 error(f'{path}.header', 'must be a string')
@@ -207,7 +196,7 @@ class ColumnTable:
             for key in case:
                 if key not in CASE_KEYS:
                     error(f'{case_path}.{key}', f'is not a case setting; cases take {", ".join(CASE_KEYS)}')
-            names = _field_names(case['field'], f'{case_path}.field', fields, error)
+            names = ColumnTable._field_names(case['field'], f'{case_path}.field', fields, error)
             spec = case.get('format', '')
             if not isinstance(spec, str):
                 error(f'{case_path}.format', 'must be a string with a format spec, such as "04x"')
@@ -246,3 +235,14 @@ class ColumnTable:
             if rule is not None and len(lines) == 1:
                 lines.append(rule)
         return '\n'.join(lines)
+
+    @staticmethod
+    def _field_names(field: Any, path: str, fields: dict[str, Any], error: ColumnErrorFn) -> tuple[str, ...]:
+        """A ``field`` setting, a field name or a non-empty list of them, as a tuple of names."""
+        names = field if isinstance(field, list) else [field]
+        if not names or not all(isinstance(name, str) for name in names):
+            error(path, 'must be a field name, or a list of field names')
+        for name in names:
+            if name not in fields:
+                error(path, f'names unknown field "{name}"; known fields are {", ".join(sorted(fields))}')
+        return tuple(names)

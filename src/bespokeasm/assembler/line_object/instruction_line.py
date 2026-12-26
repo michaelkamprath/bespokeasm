@@ -225,6 +225,11 @@ class InstructionLine(LineWithWords):
         return self._assembled_instruction.has_operand_labels
 
     @property
+    def operand_label_names(self) -> list[str]:
+        """The names of this line's operand labels, known once the line is parsed."""
+        return self._assembled_instruction.operand_label_names
+
+    @property
     def source_identity(self) -> SourceIdentity | None:
         return getattr(self, '_source_identity', None)
 

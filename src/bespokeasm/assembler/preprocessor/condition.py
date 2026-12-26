@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from bespokeasm.assembler.diagnostic_reporter import AssemblerError
 from bespokeasm.assembler.diagnostic_reporter import InternalAssemblerError
@@ -13,6 +14,7 @@ from bespokeasm.expression import ExpressionNode
 from bespokeasm.expression import ExpressionUseContext
 from bespokeasm.expression import parse_expression
 from bespokeasm.utilities import PATTERN_CHARACTER_ORDINAL
+from bespokeasm.utilities import PATTERN_SYMBOL
 
 
 # NOTE: the order of the RHS expressions is important, as it determines the order of evaluation. Need to parse the
@@ -36,7 +38,7 @@ PREPROCESSOR_CONDITION_IMPLIED_ELIF_PATTERN = re.compile(
 )
 
 PREPROCESSOR_CONDITION_IFDEF_PATTERN = re.compile(
-    fr'^(#ifdef|#ifndef)\s+({SYMBOL_PATTERN})\b'
+    fr'^(#ifdef|#ifndef)\s+({SYMBOL_PATTERN}|{PATTERN_SYMBOL})\b'
 )
 
 PREPROCESSOR_COMPARISON_OPERATOR_PATTERN = re.compile(
@@ -45,29 +47,6 @@ PREPROCESSOR_COMPARISON_OPERATOR_PATTERN = re.compile(
 
 _QUOTED_STRING_PATTERN = re.compile(r'^(?:"(.*)"|\'(.*)\')$', flags=re.DOTALL)
 _CHARACTER_ORDINAL_PATTERN = re.compile(f'^{PATTERN_CHARACTER_ORDINAL}$')
-
-
-def _quoted_string_value(text: str) -> str | None:
-    """Return the text inside a quoted string, or None if ``text`` is not one.
-
-    A single-quoted single character, such as ``'A'``, is a character ordinal in
-    expressions, so it is not a string here.
-    """
-    stripped = text.strip()
-    if _CHARACTER_ORDINAL_PATTERN.match(stripped):
-        return None
-    match = _QUOTED_STRING_PATTERN.match(stripped)
-    if match is None:
-        return None
-    return match.group(1) if match.group(1) is not None else match.group(2)
-
-
-def _comparison_text(text: str) -> str:
-    """Return a side's text for a string comparison, without the quotes of a character ordinal."""
-    stripped = text.strip()
-    if _CHARACTER_ORDINAL_PATTERN.match(stripped):
-        return stripped[1:-1]
-    return stripped
 
 
 class PreprocessorCondition:
@@ -255,11 +234,11 @@ class IfPreprocessorCondition(PreprocessorCondition):
         # Quoted text is a string: a quoted right-hand side as written (its quotes were removed
         # when the directive was parsed), or a side whose symbol's value is quoted, as in
         # `#define NAME "text"`. A string is compared as text and never parsed as an expression.
-        lhs_string = _quoted_string_value(lhs_resolved)
-        rhs_string = rhs_resolved if self._rhs_quoted else _quoted_string_value(rhs_resolved)
+        lhs_string = self._quoted_string_value(lhs_resolved)
+        rhs_string = rhs_resolved if self._rhs_quoted else self._quoted_string_value(rhs_resolved)
         if lhs_string is not None or rhs_string is not None:
-            lhs_value = lhs_string if lhs_string is not None else _comparison_text(lhs_resolved)
-            rhs_value = rhs_string if rhs_string is not None else _comparison_text(rhs_resolved)
+            lhs_value = lhs_string if lhs_string is not None else self._comparison_text(lhs_resolved)
+            rhs_value = rhs_string if rhs_string is not None else self._comparison_text(rhs_resolved)
             return self._compare(lhs_value, rhs_value)
 
         lhs_expression: ExpressionNode = parse_expression(
@@ -306,6 +285,29 @@ class IfPreprocessorCondition(PreprocessorCondition):
     def evaluate(self, preprocessor: Preprocessor) -> bool:
         return self._evaluate_condition(preprocessor)
 
+    @staticmethod
+    def _quoted_string_value(text: str) -> str | None:
+        """Return the text inside a quoted string, or None if ``text`` is not one.
+
+        A single-quoted single character, such as ``'A'``, is a character ordinal in
+        expressions, so it is not a string here.
+        """
+        stripped = text.strip()
+        if _CHARACTER_ORDINAL_PATTERN.match(stripped):
+            return None
+        match = _QUOTED_STRING_PATTERN.match(stripped)
+        if match is None:
+            return None
+        return match.group(1) if match.group(1) is not None else match.group(2)
+
+    @staticmethod
+    def _comparison_text(text: str) -> str:
+        """Return a side's text for a string comparison, without the quotes of a character ordinal."""
+        stripped = text.strip()
+        if _CHARACTER_ORDINAL_PATTERN.match(stripped):
+            return stripped[1:-1]
+        return stripped
+
 
 class ElifPreprocessorCondition(IfPreprocessorCondition):
     def __init__(self, line_str: str, line: LineIdentifier):
@@ -347,8 +349,16 @@ class ElifPreprocessorCondition(IfPreprocessorCondition):
 
 
 class IfdefPreprocessorCondition(PreprocessorCondition):
-    def __init__(self, line_str: str, line: LineIdentifier):
+    def __init__(
+        self,
+        line_str: str,
+        line: LineIdentifier,
+        is_label_defined: Callable[[str], bool] | None = None,
+    ):
+        """``is_label_defined`` says whether a label or constant of that name is defined on a line
+        read before this one. Without it, only preprocessor symbols are tested."""
         super().__init__(line_str, line)
+        self._is_label_defined = is_label_defined
 
         match = PREPROCESSOR_CONDITION_IFDEF_PATTERN.match(line_str.strip())
         if match is None:
@@ -363,11 +373,10 @@ class IfdefPreprocessorCondition(PreprocessorCondition):
         raise AssemblerError(self._line, '#ifdef/#ifndef cannot follow #else or #elif without a closing #endif')
 
     def evaluate(self, preprocessor: Preprocessor) -> bool:
-        symbol = preprocessor.get_symbol(self._symbol)
-        if symbol is None:
-            return self._is_ifndef
-        else:
-            return not self._is_ifndef
+        is_defined = preprocessor.get_symbol(self._symbol) is not None or (
+            self._is_label_defined is not None and self._is_label_defined(self._symbol)
+        )
+        return is_defined != self._is_ifndef
 
 
 class ElsePreprocessorCondition(PreprocessorCondition):

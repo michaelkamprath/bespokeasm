@@ -171,6 +171,48 @@ class NamedScopeManager:
         a different file, it will fall back to the normal scope hierarchy
         (global/file/local) instead of being added to the named scope.
         """
+        scope = self._named_scope_for_new_label(label, line_id, active_named_scopes)
+        if scope is None:
+            return False
+        scope.set_label_value(label, value, line_id, SymbolScopeType.NAMED, relocating=relocating)
+        return True
+
+    def declare_label(
+        self,
+        label: str,
+        line_id: LineIdentifier,
+        active_named_scopes: ActiveNamedScopeList,
+    ) -> bool:
+        """Record a label defined on a line just read in the named scope it belongs to, as
+        `set_label_value` would place it. Returns False if it belongs to no named scope."""
+        scope = self._named_scope_for_new_label(label, line_id, active_named_scopes)
+        if scope is None:
+            return False
+        scope.declare_label(label, SymbolScopeType.NAMED)
+        return True
+
+    def is_label_defined(
+        self,
+        label: str,
+        current_scope: SymbolScope,
+        active_named_scopes: ActiveNamedScopeList,
+    ) -> bool:
+        """Return whether ``label`` resolves at this point, looked up as `get_label_value` looks
+        it up: in the first active named scope whose prefix it has, else from ``current_scope``."""
+        for name in active_named_scopes:
+            if name in self._scope_definitions:
+                scope = self._scope_definitions[name]
+                if label.startswith(scope.prefix):
+                    return scope.is_label_defined(label)
+        return current_scope.is_label_defined(label)
+
+    def _named_scope_for_new_label(
+        self,
+        label: str,
+        line_id: LineIdentifier,
+        active_named_scopes: ActiveNamedScopeList,
+    ) -> NamedSymbolScope | None:
+        """Return the active named scope a label defined on ``line_id`` belongs to, if any."""
         for name in active_named_scopes:
             if name in self._scope_definitions:
                 scope = self._scope_definitions[name]
@@ -192,10 +234,9 @@ class NamedScopeManager:
                     if scope_file != label_file:
                         # Label prefix matches but wrong file
                         # Let it fall back to normal scope hierarchy
-                        return False
-                    scope.set_label_value(label, value, line_id, SymbolScopeType.NAMED, relocating=relocating)
-                    return True
-        return False
+                        return None
+                    return scope
+        return None
 
     def get_counter_coordinate(
         self,

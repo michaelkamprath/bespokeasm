@@ -362,7 +362,8 @@ PREPROCESSOR_DIRECTIVE_DOCS: dict[str, str] = {
     'ifdef': (
         '### `#ifdef` : If Defined\n\n'
         '---\n\n'
-        'Begins a conditional block that compiles if a macro symbol is defined.\n\n'
+        'Begins a conditional block that compiles if a symbol is defined: a `#define` or `-D` '
+        'symbol, or a label or constant defined on an earlier line.\n\n'
         '**Usage:**\n\n'
         '```\n'
         '#ifdef SYMBOL\n'
@@ -372,7 +373,8 @@ PREPROCESSOR_DIRECTIVE_DOCS: dict[str, str] = {
     'ifndef': (
         '### `#ifndef` : If Not Defined\n\n'
         '---\n\n'
-        'Begins a conditional block that compiles if a macro symbol is *not* defined.\n\n'
+        'Begins a conditional block that compiles if a symbol is *not* defined: no `#define` or `-D` '
+        'symbol, label or constant of that name is defined on an earlier line.\n\n'
         '**Usage:**\n\n'
         '```\n'
         '#ifndef SYMBOL\n'

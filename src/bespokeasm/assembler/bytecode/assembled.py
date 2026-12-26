@@ -130,6 +130,10 @@ class AssembledInstruction:
     def has_operand_labels(self) -> bool:
         return len(self._operand_label_bindings) > 0
 
+    @property
+    def operand_label_names(self) -> list[str]:
+        return [binding.label for binding in self._operand_label_bindings]
+
     def _get_part_start_bit_offset(self, target_part: ByteCodePart) -> int:
         bit_offset = 0
         for part in self._parts:

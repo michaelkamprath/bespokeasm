@@ -51,10 +51,6 @@ class _ListingPlan:
     collapses: dict[LineKey, _Collapse] = field(default_factory=dict)
 
 
-def _key(line: LineObject) -> LineKey:
-    return (line.line_id.filename, line.line_id.line_num)
-
-
 class ListingPrettyPrinter(PrettyPrinterBase):
     MAX_NUM_BYTES_PER_LINE = 6
     INSTRUCTION_INDENT = 4
@@ -72,7 +68,7 @@ class ListingPrettyPrinter(PrettyPrinterBase):
         self._overflow = overflow or (lambda line: ('none', 0))
         self._plan = ListingPrettyPrinter._plan_annotations(line_objs, model, export_model)
         # Column widths come from the lines that are printed.
-        visible = [line for line in line_objs if _key(line) not in self._plan.hidden]
+        visible = [line for line in line_objs if self._key(line) not in self._plan.hidden]
         super().__init__(visible, model, instruction_indent=ListingPrettyPrinter.INSTRUCTION_INDENT)
         self._address_size = math.ceil(self.model.address_size/4)
         self._address_format_str = f'{{0:0{self._address_size}x}}'
@@ -129,7 +125,7 @@ class ListingPrettyPrinter(PrettyPrinterBase):
         cur_filename = None
         hex_width = Word(0, self._word_size, self._word_segment_size).ideal_hex_width
         for lo in lobjs:
-            key = _key(lo)
+            key = self._key(lo)
             page_break = key in self._plan.page_breaks
             # detect a new file and print the file header
             if lo.line_id.filename != cur_filename:
@@ -207,7 +203,7 @@ class ListingPrettyPrinter(PrettyPrinterBase):
                 not symbol.is_label or (isinstance(line, LabelLine) and not line.is_constant)
             ):
                 break
-            hidden.add(_key(line))
+            hidden.add(ListingPrettyPrinter._key(line))
         return hidden
 
     @staticmethod
@@ -221,12 +217,12 @@ class ListingPrettyPrinter(PrettyPrinterBase):
             return
         first = run[0]
         total = sum(line.word_count for line in run)
-        plan.collapses[_key(first)] = _Collapse(first.word_count, total, first.address, unit)
+        plan.collapses[ListingPrettyPrinter._key(first)] = _Collapse(first.word_count, total, first.address, unit)
         # Everything after the first data line, up to the run's last line, is left out.
         last = run[-1].line_id.line_num
         for line in symbol.data_run:
             if line is not first:
-                plan.hidden.add(_key(line))
+                plan.hidden.add(ListingPrettyPrinter._key(line))
         filename = first.line_id.filename
         plan.hidden.update(
             (filename, number) for number in range(first.line_id.line_num + 1, last + 1)
@@ -342,7 +338,7 @@ class ListingPrettyPrinter(PrettyPrinterBase):
         rows = []
         text = instruction_str
         while len(text) > limit:
-            cut = _wrap_point(text, limit, len(text) - len(text.lstrip()))
+            cut = self._wrap_point(text, limit, len(text) - len(text.lstrip()))
             rows.append(text[:cut].rstrip())
             text = indent + text[cut:].lstrip()
         rows.append(text)
@@ -524,29 +520,33 @@ class ListingPrettyPrinter(PrettyPrinterBase):
             results.append(f'{cur_str:<{words_per_str*(hex_width+1)}}')
         return results
 
+    @staticmethod
+    def _wrap_point(text: str, limit: int, minimum: int) -> int:
+        """Where to break text that is wider than ``limit``: just after the last comma, else the
+        last space, outside quotes and after ``minimum``; else at ``limit``."""
+        comma = space = -1
+        quote = None
+        index = 0
+        while index < limit:
+            char = text[index]
+            if quote:
+                if char == '\\':
+                    index += 1
+                elif char == quote:
+                    quote = None
+            elif char in '"\'':
+                quote = char
+            elif char == ',' and index + 1 > minimum:
+                comma = index + 1
+            elif char == ' ' and index > minimum:
+                space = index
+            index += 1
+        if comma > 0:
+            return comma
+        if space > 0:
+            return space
+        return limit
 
-def _wrap_point(text: str, limit: int, minimum: int) -> int:
-    """Where to break text that is wider than ``limit``: just after the last comma, else the
-    last space, outside quotes and after ``minimum``; else at ``limit``."""
-    comma = space = -1
-    quote = None
-    index = 0
-    while index < limit:
-        char = text[index]
-        if quote:
-            if char == '\\':
-                index += 1
-            elif char == quote:
-                quote = None
-        elif char in '"\'':
-            quote = char
-        elif char == ',' and index + 1 > minimum:
-            comma = index + 1
-        elif char == ' ' and index > minimum:
-            space = index
-        index += 1
-    if comma > 0:
-        return comma
-    if space > 0:
-        return space
-    return limit
+    @staticmethod
+    def _key(line: LineObject) -> LineKey:
+        return (line.line_id.filename, line.line_id.line_num)

@@ -9,12 +9,6 @@ from bespokeasm.assembler.line_object.label_line import LabelLine
 from bespokeasm.assembler.line_object.preprocessor_line.annotate import AnnotationLine
 
 
-def _join(items: tuple[str, ...]) -> str:
-    if len(items) == 1:
-        return items[0]
-    return ', '.join(items[:-1]) + f' and {items[-1]}'
-
-
 class AnnotationBinder:
     """Tracks the ``#annotate`` lines waiting for a definition in one source file.
 
@@ -73,13 +67,13 @@ class AnnotationBinder:
                 raise AssemblerError(
                     line.line_id,
                     f"annotation '{namespace.name}' is not allowed on {kind} '{name}'; "
-                    f'it applies only to {_join(tuple(k + "s" for k in namespace.applies_to))}',
+                    f'it applies only to {self._join(tuple(k + "s" for k in namespace.applies_to))}',
                 )
             if scope not in namespace.scopes:
                 raise AssemblerError(
                     line.line_id,
                     f"annotation '{namespace.name}' is not allowed on {scope} {kind} '{name}'; "
-                    f'it applies only to {_join(namespace.scopes)} symbols',
+                    f'it applies only to {self._join(namespace.scopes)} symbols',
                 )
             if definition.is_constant:
                 self._check_value_range(definition, annotation)
@@ -105,3 +99,9 @@ class AnnotationBinder:
                 f"'{definition.get_label()}' value {value} is outside {low} to {high}{range_of} "
                 f"(annotation '{annotation.name}')",
             )
+
+    @staticmethod
+    def _join(items: tuple[str, ...]) -> str:
+        if len(items) == 1:
+            return items[0]
+        return ', '.join(items[:-1]) + f' and {items[-1]}'

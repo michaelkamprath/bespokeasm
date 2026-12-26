@@ -95,6 +95,8 @@ class SymbolScope:
         self._labels = {}
         self._counter_coordinates: dict[str, CounterCoordinate] = {}
         self._defined_symbol_names: set[str] = set()
+        # Labels and constants that source has defined so far, recorded as each line is read.
+        self._declared_names: set[str] = set()
 
     def __repr__(self) -> str:
         return str(self)
@@ -180,6 +182,27 @@ class SymbolScope:
             raise ValueError(
                 f"coordinate '{coordinate.label}' is too low of scope for available scopes at this line"
             )
+
+    def declare_label(self, label: str, scope: SymbolScopeType | None = None) -> None:
+        """Record that source has defined ``label``, before it has a value.
+
+        Conditional compilation is decided as source is read, before addresses are assigned, so
+        ``#ifdef`` learns which labels exist from this record. The label is routed to its scope as
+        `set_label_value` routes it; a label that `set_label_value` will reject is not recorded,
+        and is reported then.
+        """
+        symbol_scope = SymbolScopeType.get_symbol_scope(label) if scope is None else scope
+        if symbol_scope.value < self.type.value:
+            self.parent.declare_label(label)
+        elif symbol_scope == self.type:
+            self._declared_names.add(label)
+
+    def is_label_defined(self, label: str) -> bool:
+        """Return whether ``label`` resolves from this scope: it has a value, or source has defined
+        it on a line read so far."""
+        if label in self._labels or label in self._declared_names:
+            return True
+        return self.parent is not None and self.parent.is_label_defined(label)
 
     def set_label_value(
         self,

@@ -34,27 +34,6 @@ EXPRESSION_PARTS_PATTERN = \
     )
 
 
-def _unknown_label_message(label: str, symbol_scope: SymbolScope | None = None) -> str:
-    """Describe an unresolved label, with a hint about scope rules when the prefix implies one."""
-    message = f'unknown label "{label}"'
-    formats = symbol_scope.format_scoped_constant_formats(label) if symbol_scope is not None else []
-    if formats:
-        from bespokeasm.assembler.output_format.defined import format_scoped_hint
-        return f'{message}; {format_scoped_hint(formats, "a constant")}'
-    if label.startswith('.'):
-        message += (
-            '; local labels (starting with ".") are only visible between the global label '
-            'that precedes them and the next global label'
-        )
-    elif label.startswith('_'):
-        message += (
-            '; file-scoped labels (starting with "_") are only visible within the file that defines them'
-        )
-    else:
-        message += '; it is not defined in any source file, predefined constant, or data block'
-    return message
-
-
 class ExpressionUseContext(enum.Enum):
     """The assembly context in which an expression is consumed."""
 
@@ -252,7 +231,7 @@ class ExpressionNode:
                         'instruction operand values, data values, and flow '
                         'directives'
                     )
-                raise AssemblerError(line_id, _unknown_label_message(self.value, symbol_scope))
+                raise AssemblerError(line_id, self._unknown_label_message(self.value, symbol_scope))
             return val
         else:
             # this wasn't a numeric value
@@ -380,6 +359,27 @@ class ExpressionNode:
         if not self.is_unary:
             right_result = self.right_child.contained_labels()
         return left_result.union(right_result)
+
+    @staticmethod
+    def _unknown_label_message(label: str, symbol_scope: SymbolScope | None = None) -> str:
+        """Describe an unresolved label, with a hint about scope rules when the prefix implies one."""
+        message = f'unknown label "{label}"'
+        formats = symbol_scope.format_scoped_constant_formats(label) if symbol_scope is not None else []
+        if formats:
+            from bespokeasm.assembler.output_format.defined import format_scoped_hint
+            return f'{message}; {format_scoped_hint(formats, "a constant")}'
+        if label.startswith('.'):
+            message += (
+                '; local labels (starting with ".") are only visible between the global label '
+                'that precedes them and the next global label'
+            )
+        elif label.startswith('_'):
+            message += (
+                '; file-scoped labels (starting with "_") are only visible within the file that defines them'
+            )
+        else:
+            message += '; it is not defined in any source file, predefined constant, or data block'
+        return message
 
 
 def parse_expression(
